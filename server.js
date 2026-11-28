@@ -1,4 +1,5 @@
 // StarryApa みんなで歩けるお店 (Render用スタンドアロン版) v5.16
+// v5.30: 1000ptの翼 (アカウントに wings を保存。店主は最初から解放。/api/wings/grant で店主が解放し、/api/me と /api/players で全員に配る)。飛行の高さは従来の ry 中継に載せるので追加の同期はなし。
 // v5.16: ポイント制 (ログイン/花火/クレーン/気球/怪鳥/メリーゴーラウンド/掲示板/入浴で加算、Neon保存、ランキングと店主一覧)。
 // v4.6: メリーゴーラウンド乗車用に、heartbeat の ry (足元の高さオフセット) を中継する。
 // v4.3: 山頂の発射ボタンで花火 (全員に /api/players 経由で放送、クールダウン10秒)。星空とウメハウスはクライアント/GLB側。
@@ -83,12 +84,13 @@ async function storeInit() {
       created_at BIGINT NOT NULL
     )`);
     await pool.query('ALTER TABLE accounts ADD COLUMN IF NOT EXISTS doll TEXT'); // v5.29: オリジナル人形の解放
+    await pool.query('ALTER TABLE accounts ADD COLUMN IF NOT EXISTS wings BOOLEAN DEFAULT FALSE'); // v5.30: 翼の解放
     const r = await pool.query('SELECT * FROM accounts');
     for (const row of r.rows) {
       accounts.set(row.login_id, {
         loginId: row.login_name, salt: row.salt, hash: row.hash,
         displayName: row.display_name, avatarType: row.avatar_type,
-        avatarColor: row.avatar_color, isHost: row.is_host, doll: row.doll || null,
+        avatarColor: row.avatar_color, isHost: row.is_host, doll: row.doll || null, wings: !!row.wings,
         createdAt: Number(row.created_at)
       });
     }
@@ -103,10 +105,10 @@ async function storeInit() {
 async function storeSaveAccount(a) {
   if (!pool) { saveData(); return; }
   await pool.query(
-    `INSERT INTO accounts (login_id, login_name, salt, hash, display_name, avatar_type, avatar_color, is_host, created_at, doll)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+    `INSERT INTO accounts (login_id, login_name, salt, hash, display_name, avatar_type, avatar_color, is_host, created_at, doll, wings)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
     [a.loginId.toLowerCase(), a.loginId, a.salt, a.hash, a.displayName,
-     a.avatarType, a.avatarColor, !!a.isHost, a.createdAt, a.doll || null]
+     a.avatarType, a.avatarColor, !!a.isHost, a.createdAt, a.doll || null, !!a.wings]
   );
 }
 
@@ -294,7 +296,7 @@ function hashPw(pw, salt) {
   return crypto.pbkdf2Sync(pw, salt, 100000, 32, 'sha256').toString('hex');
 }
 function publicAccount(a) {
-  return { loginId: a.loginId, displayName: a.displayName, avatarType: a.avatarType, avatarColor: a.avatarColor, isHost: a.isHost, doll: a.doll || null };
+  return { loginId: a.loginId, displayName: a.displayName, avatarType: a.avatarType, avatarColor: a.avatarColor, isHost: a.isHost, doll: a.doll || null, wings: !!(a.wings || a.isHost) };   // v5.30: 店主は最初から翼あり
 }
 function authOf(body) {
   if (!body || !body.token) return null;
@@ -318,7 +320,7 @@ async function apiRegister(body, res) {
   const salt = crypto.randomBytes(16).toString('hex');
   const account = {
     loginId, salt, hash: hashPw(password, salt), displayName, avatarType, avatarColor,
-    isHost: key === 'vera', doll: null, createdAt: Date.now()
+    isHost: key === 'vera', doll: null, wings: false, createdAt: Date.now()
   };
   accounts.set(key, account);
   try {
@@ -397,7 +399,7 @@ function apiPlayers(body, res) {
     if (!acc) continue;
     list.push({
       id: key, name: acc.displayName, avatarType: acc.avatarType, avatarColor: acc.avatarColor,
-      isHost: acc.isHost, x: p.x, z: p.z, yaw: p.yaw, ry: p.ry || 0,
+      isHost: acc.isHost, wings: !!(acc.wings || acc.isHost), x: p.x, z: p.z, yaw: p.yaw, ry: p.ry || 0,
       joinedAt: p.joinedAt, emote: p.emote, emoteAt: p.emoteAt
     });
   }
@@ -583,6 +585,20 @@ async function apiDollGrant(body, res) {
   return sendJson(res, 200, { ok: true, account: publicAccount(target) });
 }
 
+// v5.30: 店主が翼を解放する (1000pt到達の確認後に使う)。wings:false で取り消しもできる
+async function apiWingsGrant(body, res) {
+  const a = authOf(body);
+  if (!a) return sendJson(res, 401, { authFailed: true });
+  if (!a.isHost) return sendJson(res, 403, { error: '店主だけが渡せます' });
+  const key = String(body.loginId || '').trim().toLowerCase();
+  const target = accounts.get(key);
+  if (!target) return sendJson(res, 404, { error: 'そのアカウントがありません' });
+  target.wings = body.wings !== false;
+  if (pool) { try { await pool.query('UPDATE accounts SET wings = $1 WHERE login_id = $2', [!!target.wings, key]); } catch (e) { console.error('翼付与のDB保存に失敗:', e.message); } }
+  else saveData();
+  return sendJson(res, 200, { ok: true, account: publicAccount(target) });
+}
+
 async function apiPointsAll(body, res) {
   const a = authOf(body);
   if (!a) return sendJson(res, 401, { authFailed: true });
@@ -609,7 +625,7 @@ const API = {
   '/api/board/delete': apiBoardDelete,
   '/api/points/earn': apiPointsEarn,
   '/api/points/me': apiPointsMe,
-  '/api/points/all': apiPointsAll, '/api/avatar/set': apiAvatarSet, '/api/doll/grant': apiDollGrant
+  '/api/points/all': apiPointsAll, '/api/avatar/set': apiAvatarSet, '/api/doll/grant': apiDollGrant, '/api/wings/grant': apiWingsGrant
 };
 
 // ---------- HTTP ----------
