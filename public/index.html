@@ -136,7 +136,7 @@
 <div id="authScreen" class="screen">
   <div class="card">
     <h1>StarryApa</h1>
-    <div class="sub">みんなで歩ける小さなお店（v5.33）</div>
+    <div class="sub">みんなで歩ける小さなお店（v5.35）</div>
     <div class="tabs">
       <button id="tabLogin" class="active">ログイン</button>
       <button id="tabRegister">新規登録</button>
@@ -990,6 +990,7 @@ function createAvatar(p, isSelf = false) {
     const ml2 = new THREE.Mesh(wgeo, wmat); ml2.scale.set(-0.68, 0.68, 1); ml2.position.set(-0.02, -0.055, -0.015); wingL.add(ml2);
     wingR.position.set(0.09, 0.68, -0.14); wingR.rotation.x = -0.30;
     wingL.position.set(-0.09, 0.68, -0.14); wingL.rotation.x = -0.30;
+    wingR.visible = wingL.visible = false;   // v5.34: 最初は隠す (出すのは飛行中だけ)
     group.add(wingR); group.add(wingL);
   }
   if (!isSelf) group.add(makeNameSprite(p.name, p.isHost)); // 自分のアバターには名前札・吹き出しを付けない
@@ -1042,6 +1043,7 @@ function chime() {
 const START = { x: -13.7, z: 0.6 };   // v3.7: 店の前の小道からスタート
 const pos = { x: START.x, z: START.z };
 let yaw = 0, pitch = 0;
+let camOrbit = 0;   // v5.35: 三人称でドラッグした時だけカメラが自分の周りを回る量 (キャラの向き yaw とは別)。正面から自分の顔を見られる
 function lookAtStart() {
   const dx = -4.2 - pos.x, dz = 0.6 - pos.z;   // 店の入口ドアを見る
   yaw = Math.atan2(-dx, -dz);
@@ -1618,7 +1620,8 @@ let dragging = false, lastPX = 0, lastPY = 0;
 document.addEventListener('mousemove', e => {
   if (!inRoom || !dragging) return;
   if (e.buttons === 0) { dragging = false; return; }
-  yaw -= (e.clientX - lastPX) * 0.005;
+  if (thirdPerson) camOrbit -= (e.clientX - lastPX) * 0.005;   // v5.35: 三人称の横ドラッグはカメラだけ回す
+  else yaw -= (e.clientX - lastPX) * 0.005;
   pitch -= (e.clientY - lastPY) * 0.005;
   pitch = Math.max(-1.1, Math.min(1.1, pitch));
   lastPX = e.clientX; lastPY = e.clientY;
@@ -1651,7 +1654,8 @@ function setupTouchControls() {
   cv.addEventListener('touchmove', e => {
     for (const t of e.changedTouches) {
       if (t.identifier === lookId) {
-        yaw -= (t.clientX - lx) * 0.006;
+        if (thirdPerson) camOrbit -= (t.clientX - lx) * 0.006;   // v5.35: 三人称の横ドラッグはカメラだけ回す
+        else yaw -= (t.clientX - lx) * 0.006;
         pitch -= (t.clientY - ly) * 0.006;
         pitch = Math.max(-1.1, Math.min(1.1, pitch));
         lx = t.clientX; ly = t.clientY;
@@ -1870,6 +1874,7 @@ function renderLoop() {
   mx = (-sin * fwd + cos * str);
   mz = (-cos * fwd - sin * str);
   const len = Math.hypot(mx, mz);
+  if (len > 0.01 && camOrbit !== 0) { yaw += camOrbit; camOrbit = 0; }   // v5.35: 歩き始めたらカメラを後ろに戻す (向きが逆にならないように)
   if (len > 0.01) {
     const dashing = keys.ShiftLeft || keys.ShiftRight || dashTouch;
     const sp = 2.3 * (dashing ? 1.8 : 1) * (wingMode ? 1.5 : 1) * dt / Math.max(1, len);   // v5.33: 翼の飛行中は少し速い
@@ -1933,7 +1938,8 @@ function renderLoop() {
     myEmote = null;
     const flying = (flyBird >= 0 && !!fly) || wingMode;   // v5.14: 飛行中はカメラを広く・遠くする。v5.33: 翼の飛行も同じ
     const D = flying ? 4.2 : 1.8;                                     // キャラからの距離
-    const fwdX = -Math.sin(yaw), fwdZ = -Math.cos(yaw); // 視線の前方ベクトル (一人称と共通)
+    const camYawT = yaw + camOrbit;   // v5.35: 三人称カメラの向き (ドラッグで自分の正面にも回れる)
+    const fwdX = -Math.sin(camYawT), fwdZ = -Math.cos(camYawT); // カメラの前方ベクトル
     // 後ろ方向にどれだけ下がれるか: 歩行境界 (collide) の内側マージンまでの距離で決める。
     // 単純な座標クランプだと壁際でカメラがキャラの前に回り込むため、レイ方式にする
     // v3.5: カメラの後退限界は、今いる側 (店内/庭) の壁までに合わせる
@@ -2301,6 +2307,7 @@ $('btnMusic').onclick = () => { setMusic(!musicOn); $('menuPanel').classList.add
 // ---------------- 視点切替 (v3.4.3) ----------------
 function setView(third, save = true) {
   thirdPerson = third;
+  camOrbit = 0;   // v5.35: 視点を切り替えたらカメラの回り込みをリセット
   if (save) localStorage.setItem(VIEW_KEY, third ? 'third' : 'first');
   $('btnView').textContent = third ? '📷 視点：三人称' : '📷 視点：一人称';
   if (selfAvatar) selfAvatar.group.visible = third && inRoom;
@@ -2740,9 +2747,9 @@ let wingMode = false, wingPhase = '', wAlt = 0;   // wAlt は地面からの高�
 const wingInput = { u: false, d: false };
 function flapWings(av, airborne, now) {
   if (!av.wingR || !av.wingL) return;
-  const a = airborne
-    ? Math.sin(now * 0.020 + av.flapPh) * 0.55
-    : -0.18 + Math.sin(now * 0.0022 + av.flapPh) * 0.05;
+  av.wingR.visible = av.wingL.visible = !!airborne;   // v5.34: 翼は飛ぶ時だけ出す (地上では隠す)
+  if (!airborne) return;
+  const a = Math.sin(now * 0.020 + av.flapPh) * 0.55;
   av.wingR.rotation.z = a; av.wingL.rotation.z = -a;
 }
 function endWingFlight() {
