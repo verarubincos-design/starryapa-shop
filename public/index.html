@@ -84,6 +84,11 @@
   #balBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(43,94,140,0.94); color: #fff; border: 1px solid rgba(255,217,160,0.6); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
   #bathBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(24,102,110,0.94); color: #fff; border: 1px solid rgba(255,217,160,0.6); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
   #birdBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(84,60,140,0.94); color: #fff; border: 1px solid rgba(255,217,160,0.6); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
+  #wingBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(70,110,170,0.94); color: #fff; border: 1px solid rgba(200,230,255,0.65); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
+  #wingPad { position: fixed; left: 50%; transform: translateX(-50%); bottom: 112px; z-index: 17; display: flex; gap: 8px; justify-content: center; }
+  #wingPad.hidden { display: none; }
+  #wingPad button { background: rgba(30,30,46,0.88); color: #fff; border: 1px solid rgba(200,230,255,0.55); border-radius: 12px; padding: 12px 16px; font-size: 15px; font-weight: bold; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #wingPad button.on { background: rgba(90,140,220,0.95); }
   #milkBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(146,96,32,0.94); color: #fff; border: 1px solid rgba(255,217,160,0.6); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
   #mofuBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 118px; z-index: 17; background: rgba(96,116,72,0.94); color: #fff; border: 1px solid rgba(255,217,160,0.6); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
   #hugBtn { position: fixed; left: 50%; transform: translateX(-112%); bottom: 170px; z-index: 17; background: rgba(146,64,96,0.94); color: #fff; border: 1px solid rgba(255,217,160,0.6); border-radius: 10px; padding: 10px 16px; font-size: 14px; font-weight: bold; }
@@ -131,7 +136,7 @@
 <div id="authScreen" class="screen">
   <div class="card">
     <h1>StarryApa</h1>
-    <div class="sub">みんなで歩ける小さなお店（v5.31）</div>
+    <div class="sub">みんなで歩ける小さなお店（v5.33）</div>
     <div class="tabs">
       <button id="tabLogin" class="active">ログイン</button>
       <button id="tabRegister">新規登録</button>
@@ -228,6 +233,7 @@
 <button id="balBtn" class="hidden">🎈 気球に乗る</button>
 <button id="bathBtn" class="hidden">🛁 入浴する</button>
 <button id="birdBtn" class="hidden">🪶 怪鳥に乗る</button>
+<button id="wingBtn" class="hidden">🪽 とぶ</button>
 <button id="milkBtn" class="hidden">🥛 乳搾り</button>
 <button id="mofuBtn" class="hidden">🐑 もふもふ</button>
 <button id="hugBtn" class="hidden">🤗 ハグ</button>
@@ -241,6 +247,10 @@
     <button id="flyR">右 ▶</button>
   </div>
   <button id="flyOff" class="hidden">🪶 降りる</button>
+</div>
+<div id="wingPad" class="hidden">
+  <button id="wingU">▲ あがる</button>
+  <button id="wingD">▼ さがる</button>
 </div>
 <div id="cranePanel" class="hidden">
   <h2>🕹 クレーンゲーム</h2>
@@ -532,6 +542,7 @@ $('mofuBtn').onclick = () => {
 const isTouch = matchMedia('(pointer: coarse)').matches;
 if (isTouch) document.body.classList.add('touch');
 let renderer, scene, camera, clock;
+let dynLights = [], lastLightAt = 0;   // v5.32: スマホの軽量化用 (近くの明かりだけ点ける)
 let roomReady = false, inRoom = false;
 const dollScenes = {}; // type -> THREE.Object3D (original)
 let fish = null, fishBase = null, fishC = null, fishRotY = 0;   // v4.1: Bar AQUA の水槽の魚
@@ -627,7 +638,7 @@ async function initRoom() {
     showError('3D表示（WebGL）が使えませんでした。ブラウザを変えて開いてみてください。');
     throw e;
   }
-  renderer.setPixelRatio(Math.min(devicePixelRatio, isTouch ? 1.5 : 1.75));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, isTouch ? 1.0 : 1.75));  // v5.32: スマホは解像度を落として描画を軽くする (ポチさんのチャット10秒遅れ対策。PCは変更なし)
   renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = false;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -708,6 +719,8 @@ async function initRoom() {
   const SHL2 = new THREE.PointLight(0xffe6c4, 10, 13, 2);
   SHL2.position.set(6.0, 5.7, -19.0);
   scene.add(SHL2);
+  // v5.32: 17個のポイントライトを集める。スマホでは renderLoop で近くのものだけ点ける (遠い明かりは届く範囲が5〜13mなので、14m以上離れれば見た目は変わらない)
+  dynLights = scene.children.filter(o => o.isPointLight);
   // v4.2: 空に星をちりばめる (街の中心の上空ドームに2層。またたきは renderLoop で)
   {
     const CX = -20, CZ = 0, R = 300;
@@ -959,12 +972,32 @@ function createAvatar(p, isSelf = false) {
   inner.position.y = -box.min.y * s;
   const group = new THREE.Group();
   group.add(inner);
+  // v5.33: 翼 (1000ptで解放された人だけ)。背中に白い翼を付け、はばたきは renderLoop で回す
+  let wingL = null, wingR = null;
+  if (p.wings) {
+    const wmat = new THREE.MeshStandardMaterial({ color: 0xf4f8ff, roughness: 0.9, side: THREE.DoubleSide });
+    const wshape = new THREE.Shape();
+    wshape.moveTo(0, 0);
+    wshape.quadraticCurveTo(0.30, 0.17, 0.62, 0.11);
+    wshape.quadraticCurveTo(0.67, 0.03, 0.55, -0.02);
+    wshape.quadraticCurveTo(0.30, -0.10, 0, -0.06);
+    wshape.lineTo(0, 0);
+    const wgeo = new THREE.ShapeGeometry(wshape);
+    wingR = new THREE.Group(); wingL = new THREE.Group();
+    const mr1 = new THREE.Mesh(wgeo, wmat); wingR.add(mr1);
+    const mr2 = new THREE.Mesh(wgeo, wmat); mr2.scale.setScalar(0.68); mr2.position.set(0.02, -0.055, -0.015); wingR.add(mr2);
+    const ml1 = new THREE.Mesh(wgeo, wmat); ml1.scale.x = -1; wingL.add(ml1);
+    const ml2 = new THREE.Mesh(wgeo, wmat); ml2.scale.set(-0.68, 0.68, 1); ml2.position.set(-0.02, -0.055, -0.015); wingL.add(ml2);
+    wingR.position.set(0.09, 0.68, -0.14); wingR.rotation.x = -0.30;
+    wingL.position.set(-0.09, 0.68, -0.14); wingL.rotation.x = -0.30;
+    group.add(wingR); group.add(wingL);
+  }
   if (!isSelf) group.add(makeNameSprite(p.name, p.isHost)); // 自分のアバターには名前札・吹き出しを付けない
   scene.add(group);
   const arm = findArmParts(inner, p.avatarType);
   const armL = findArmPartsL(inner, p.avatarType);
   return {
-    group, inner, bubble: null, bubbleUntil: 0, playerName: p.name,
+    group, inner, wingL, wingR, flapPh: Math.random() * 6.28, bubble: null, bubbleUntil: 0, playerName: p.name,
     cur: { x: p.x, z: p.z, yaw: p.yaw }, tgt: { x: p.x, z: p.z, yaw: p.yaw },
     armParts: arm.parts || [], armPivot: arm.pivot || null,
     armPartsL: armL.parts || [], armPivotL: armL.pivot || null,
@@ -1839,11 +1872,19 @@ function renderLoop() {
   const len = Math.hypot(mx, mz);
   if (len > 0.01) {
     const dashing = keys.ShiftLeft || keys.ShiftRight || dashTouch;
-    const sp = 2.3 * (dashing ? 1.8 : 1) * dt / Math.max(1, len);
-    let [nx, nz] = collide(pos.x + mx * sp, pos.z + mz * sp);
-    if (inSchool(nx, nz)) [nx, nz] = collideF(nx, nz, selfStandY > 1.2 ? BOXES2F : BOXES1F);   // v5.9: 学校の家具は階ごとに
-    if (inHouse(nx, nz)) [nx, nz] = collideF(nx, nz, selfStandY > 1.2 ? HOUSE_BOXES2F : HOUSE_BOXES1F);   // v5.22: StarryHouseの家具は階ごとに
-    pos.x = nx; pos.z = nz;
+    const sp = 2.3 * (dashing ? 1.8 : 1) * (wingMode ? 1.5 : 1) * dt / Math.max(1, len);   // v5.33: 翼の飛行中は少し速い
+    if (wingMode && wAlt > 1.2) {
+      // v5.33: 高く飛んでいる間は柵や家具を越えられる (衝突判定なし)。町の範囲だけは守る (怪鳥と同じ円)
+      let nx = pos.x + mx * sp, nz = pos.z + mz * sp;
+      const dx = nx + 15, dz = nz - 5, dd = Math.hypot(dx, dz);
+      if (dd > 105) { nx = -15 + dx / dd * 105; nz = 5 + dz / dd * 105; }
+      pos.x = nx; pos.z = nz;
+    } else {
+      let [nx, nz] = collide(pos.x + mx * sp, pos.z + mz * sp);
+      if (inSchool(nx, nz)) [nx, nz] = collideF(nx, nz, selfStandY > 1.2 ? BOXES2F : BOXES1F);   // v5.9: 学校の家具は階ごとに
+      if (inHouse(nx, nz)) [nx, nz] = collideF(nx, nz, selfStandY > 1.2 ? HOUSE_BOXES2F : HOUSE_BOXES1F);   // v5.22: StarryHouseの家具は階ごとに
+      pos.x = nx; pos.z = nz;
+    }
   }
   // v4.6: 乗車中は馬と一緒に回る (本体の回転と同じ時刻・同じ速さで位相を合わせる)
   if (ride) {
@@ -1868,6 +1909,8 @@ function renderLoop() {
     rideY = -0.14;
   } else if (flyBird >= 0 && fly) {
     updateFlight(dt);   // v5.13: 怪鳥で飛行中
+  } else if (wingMode) {
+    updateWings(dt);   // v5.33: 翼で飛行中
   } else rideY = 0;
   // v4.9: 気球本体の動き (balloonAt から全員が同じ高さ・回転を計算する)
   if (balP) {
@@ -1876,11 +1919,19 @@ function renderLoop() {
     balP.rotation.y = (bt > 0 && bt < BAL_CYCLE) ? bt * BAL_SPIN : 0;
   }
   const now = performance.now();
+  // v5.32: スマホだけ、近くの明かりだけ点ける (0.5秒ごとに判定)。自分のいる部屋の明かりは必ず数m以内なので消えない
+  if (isTouch && now - lastLightAt > 500) {
+    lastLightAt = now;
+    for (const L of dynLights) {
+      const dx = L.position.x - pos.x, dz = L.position.z - pos.z;
+      L.visible = (dx * dx + dz * dz) < 196;   // 14m以内だけ点灯
+    }
+  }
   if (thirdPerson) {
     // v3.4.3: 三人称カメラ。自キャラの後ろ (視線方向の逆) に回り込んで後ろ姿を見る。
     // 三人称では視点演出 (跳ね・見下ろし) は付けない。人形の動き自体が見えるのが手応えになる
     myEmote = null;
-    const flying = flyBird >= 0 && !!fly;   // v5.14: 飛行中はカメラを広く・遠くする
+    const flying = (flyBird >= 0 && !!fly) || wingMode;   // v5.14: 飛行中はカメラを広く・遠くする。v5.33: 翼の飛行も同じ
     const D = flying ? 4.2 : 1.8;                                     // キャラからの距離
     const fwdX = -Math.sin(yaw), fwdZ = -Math.cos(yaw); // 視線の前方ベクトル (一人称と共通)
     // 後ろ方向にどれだけ下がれるか: 歩行境界 (collide) の内側マージンまでの距離で決める。
@@ -2008,6 +2059,7 @@ function renderLoop() {
     selfAvatar.group.visible = thirdPerson;
     const sfx = emoteFrame(selfAvatar, now);
     selfAvatar.group.position.set(pos.x, groundHS(pos.x, pos.z) + rideY + sfx.yOff, pos.z);
+    flapWings(selfAvatar, wingMode, now);   // v5.33
     selfAvatar.group.rotation.y = yaw + Math.PI;
     selfAvatar.inner.rotation.x = sfx.bowX;
     selfAvatar.inner.rotation.z = sfx.rockZ;
@@ -2035,6 +2087,7 @@ function renderLoop() {
     }
     r.lastY = groundH(r.cur.x, r.cur.z) + rY;   // v5.13: 怪鳥の配置に使う (エモート分を除いた足元)
     r.group.position.set(r.cur.x, r.lastY + fx.yOff, r.cur.z);
+    flapWings(r, (r.ry || 0) > 0.6, now);   // v5.33: 高く浮いている人 (翼の飛行中) は速くはばたく
     r.group.rotation.y = r.cur.yaw + Math.PI;
     r.inner.rotation.x = fx.bowX;
     r.inner.rotation.z = fx.rockZ;
@@ -2263,7 +2316,7 @@ setView(thirdPerson, false); // 保存済みの選択をボタンの表示に反
 function ensureSelfAvatar() {
   if (selfAvatar || !me) return;
   selfAvatar = createAvatar(
-    { avatarType: me.avatarType, avatarColor: me.avatarColor, name: me.displayName, isHost: me.isHost, x: pos.x, z: pos.z, yaw, emoteAt: 0 },
+    { avatarType: me.avatarType, avatarColor: me.avatarColor, name: me.displayName, isHost: me.isHost, wings: me.wings, x: pos.x, z: pos.z, yaw, emoteAt: 0 },
     true
   );
   selfAvatar.group.visible = thirdPerson;
@@ -2390,8 +2443,8 @@ $('doEnter').onclick = async () => {
   for (const el of ['room', 'count', 'topRight', 'chatLog', 'chatBar', 'emoteBar']) $(el).classList.remove('hidden');
   setupTouchControlsOnce();
   $('helpText').innerHTML = isTouch
-    ? '左下のスティックで移動、画面をドラッグで見回します。<br>右下の💨ボタンを押している間はダッシュ（速歩き）できます。<br>下の入力欄からチャット、右のボタンでエモートができます。<br>メニューの「視点」で一人称／三人称を切り替えられます（三人称だと自分の後ろ姿が見えます）。<br>牧場（銀の湯とポクテハウスの東）では、牛の乳搾りでポイントがもらえて、羊はもふもふできます。<br>お店とはに茶屋の間から小道を行くと、〈StarryHouse〉があります（2階にも上がれます）。'
-    : 'ドラッグで見回す、WASD／矢印キーで移動。Shiftキーを押している間はダッシュ（速歩き）できます。<br>Enterキーでチャット入力、右のボタンでエモートができます。<br>メニューの「視点」で一人称／三人称を切り替えられます（三人称だと自分の後ろ姿が見えます）。<br>牧場（銀の湯とポクテハウスの東）では、牛の乳搾りでポイントがもらえて、羊はもふもふできます。<br>お店とはに茶屋の間から小道を行くと、〈StarryHouse〉があります（2階にも上がれます）。';
+    ? '左下のスティックで移動、画面をドラッグで見回します。<br>右下の💨ボタンを押している間はダッシュ（速歩き）できます。<br>下の入力欄からチャット、右のボタンでエモートができます。<br>メニューの「視点」で一人称／三人称を切り替えられます（三人称だと自分の後ろ姿が見えます）。<br>牧場（銀の湯とポクテハウスの東）では、牛の乳搾りでポイントがもらえて、羊はもふもふできます。<br>お店とはに茶屋の間から小道を行くと、〈StarryHouse〉があります（2階にも上がれます）。<br>🪽 ポイント1000で翼がもらえます（店主が解放）。翼がある人は「とぶ」ボタンで空を飛べます（あがる／さがるボタン、PCはスペース／Cキー）。'
+    : 'ドラッグで見回す、WASD／矢印キーで移動。Shiftキーを押している間はダッシュ（速歩き）できます。<br>Enterキーでチャット入力、右のボタンでエモートができます。<br>メニューの「視点」で一人称／三人称を切り替えられます（三人称だと自分の後ろ姿が見えます）。<br>牧場（銀の湯とポクテハウスの東）では、牛の乳搾りでポイントがもらえて、羊はもふもふできます。<br>お店とはに茶屋の間から小道を行くと、〈StarryHouse〉があります（2階にも上がれます）。<br>🪽 ポイント1000で翼がもらえます（店主が解放）。翼がある人は「とぶ」ボタンで空を飛べます（あがる／さがるボタン、PCはスペース／Cキー）。';
   $('helpCard').classList.remove('hidden');
   startRoomLoops();
   setMusic(true);
@@ -2552,7 +2605,7 @@ $('boardInput').addEventListener('keydown', e => {
   else if (e.key === 'Escape') $('boardInput').blur();
 });
 setInterval(() => {
-  if (!inRoom) { $('boardBtn').classList.add('hidden'); $('fwBtn').classList.add('hidden'); $('craneBtn').classList.add('hidden'); $('rideBtn').classList.add('hidden'); $('balBtn').classList.add('hidden'); $('bathBtn').classList.add('hidden'); $('birdBtn').classList.add('hidden'); $('flyPad').classList.add('hidden'); $('milkBtn').classList.add('hidden'); $('mofuBtn').classList.add('hidden'); $('hugBtn').classList.add('hidden'); $('chuBtn').classList.add('hidden'); return; }
+  if (!inRoom) { $('boardBtn').classList.add('hidden'); $('fwBtn').classList.add('hidden'); $('craneBtn').classList.add('hidden'); $('rideBtn').classList.add('hidden'); $('balBtn').classList.add('hidden'); $('bathBtn').classList.add('hidden'); $('birdBtn').classList.add('hidden'); $('flyPad').classList.add('hidden'); $('wingBtn').classList.add('hidden'); $('wingPad').classList.add('hidden'); $('milkBtn').classList.add('hidden'); $('mofuBtn').classList.add('hidden'); $('hugBtn').classList.add('hidden'); $('chuBtn').classList.add('hidden'); return; }
   const d = Math.hypot(pos.x - BOARD_POS.x, pos.z - BOARD_POS.z);
   $('boardBtn').classList.toggle('hidden', d > 2.6 || flyBird >= 0);
   const df = Math.hypot(pos.x - FW_POS.x, pos.z - FW_POS.z);
@@ -2601,6 +2654,11 @@ setInterval(() => {
     }
     kb.classList.toggle('hidden', !near);
   }
+  // v5.33: 翼を持っている人だけ「とぶ」ボタン (常設ボタンは増やさない。他の乗り物に乗っている間は出さない)
+  const wb = $('wingBtn');
+  const canWing = !!(me && me.wings) && flyBird < 0 && !ride && !balloonRide && !bathing && !craneOpen && !milkOpen;
+  wb.classList.toggle('hidden', !canWing);
+  if (canWing) wb.textContent = wingMode ? '🪽 おりる' : '🪽 とぶ';
 }, 300);
 
 // ---------- メリーゴーラウンド乗車 (v4.6): 近づくとボタン、一番近い馬の横に立って一緒に回る ----------
@@ -2676,6 +2734,54 @@ function exitBath() {
   pos.x = -7.75; pos.z = 23.5;   // 洗い場に戻る
 }
 $('bathBtn').onclick = () => { if (bathing) exitBath(); else enterBath(); };
+
+// ---------- 翼 (v5.33): 1000ptのごほうび。解放された人だけ、どこからでも飛べる ----------
+let wingMode = false, wingPhase = '', wAlt = 0;   // wAlt は地面からの高さ (m)。高さは rideY に載せて全員へ中継する
+const wingInput = { u: false, d: false };
+function flapWings(av, airborne, now) {
+  if (!av.wingR || !av.wingL) return;
+  const a = airborne
+    ? Math.sin(now * 0.020 + av.flapPh) * 0.55
+    : -0.18 + Math.sin(now * 0.0022 + av.flapPh) * 0.05;
+  av.wingR.rotation.z = a; av.wingL.rotation.z = -a;
+}
+function endWingFlight() {
+  wingMode = false; wingPhase = ''; wAlt = 0;
+  $('wingPad').classList.add('hidden');
+}
+function updateWings(dt) {
+  if (wingPhase === 'up') {
+    wAlt += 3.0 * dt;
+    if (wAlt >= 2.4) { wAlt = 2.4; wingPhase = 'fly'; }
+  } else if (wingPhase === 'down') {
+    wAlt -= 3.0 * dt;
+    if (wAlt <= 0) { endWingFlight(); rideY = 0; return; }
+  } else {
+    let cl = 0;
+    if (keys.Space || wingInput.u) cl += 1;
+    if (keys.KeyC || wingInput.d) cl -= 1;
+    wAlt = THREE.MathUtils.clamp(wAlt + cl * 3.0 * dt, 0, 15);   // 高さは最大15mまで
+    if (wAlt <= 0 && cl < 0) { endWingFlight(); rideY = 0; return; }
+  }
+  rideY = wAlt;
+}
+$('wingBtn').onclick = () => {
+  if (!me || !me.wings) return;
+  if (!wingMode) {
+    if (ride || balloonRide || bathing || flyBird >= 0 || craneOpen) return;
+    wingMode = true; wingPhase = 'up';
+    $('wingPad').classList.remove('hidden');
+  } else if (wingPhase !== 'down') wingPhase = 'down';
+};
+for (const [bid, k] of [['wingU', 'u'], ['wingD', 'd']]) {
+  const b = $(bid);
+  const on = e => { e.preventDefault(); wingInput[k] = true; b.classList.add('on'); };
+  const off = () => { wingInput[k] = false; b.classList.remove('on'); };
+  b.addEventListener('pointerdown', on);
+  b.addEventListener('pointerup', off);
+  b.addEventListener('pointercancel', off);
+  b.addEventListener('pointerleave', off);
+}
 
 // ---------- 怪鳥 (v5.13): 飼育場で乗って、ボタンの操作で町の上を飛ぶ ----------
 function updateFlight(dt) {
