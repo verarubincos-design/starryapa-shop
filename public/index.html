@@ -136,7 +136,7 @@
 <div id="authScreen" class="screen">
   <div class="card">
     <h1>StarryApa</h1>
-    <div class="sub">みんなで歩ける小さなお店（v5.36）</div>
+    <div class="sub">みんなで歩ける小さなお店（v5.37）</div>
     <div class="tabs">
       <button id="tabLogin" class="active">ログイン</button>
       <button id="tabRegister">新規登録</button>
@@ -2626,35 +2626,35 @@ setInterval(() => {
   const d = Math.hypot(pos.x - BOARD_POS.x, pos.z - BOARD_POS.z);
   $('boardBtn').classList.toggle('hidden', d > 2.6 || flyBird >= 0);
   const df = Math.hypot(pos.x - FW_POS.x, pos.z - FW_POS.z);
-  $('fwBtn').classList.toggle('hidden', df > 3.0 || flyBird >= 0);
+  $('fwBtn').classList.toggle('hidden', df > 3.0 || flyBird >= 0 || wingMode);   // v5.37: 翼で飛行中は出さない
   let dc = 1e9;
   for (const s of CRANE_SPOTS) dc = Math.min(dc, Math.hypot(pos.x - s.x, pos.z - s.z));
-  $('craneBtn').classList.toggle('hidden', dc > 2.3 || craneOpen || flyBird >= 0);
+  $('craneBtn').classList.toggle('hidden', dc > 2.3 || craneOpen || flyBird >= 0 || wingMode);
   // v5.21: 牧場。牛に近づくと乳搾り、羊に近づくともふもふ
   let dm = 1e9; for (const c of COWS) dm = Math.min(dm, Math.hypot(pos.x - c.x, pos.z - c.z));
-  $('milkBtn').classList.toggle('hidden', dm > 2.3 || milkOpen || craneOpen || flyBird >= 0 || ride || balloonRide || bathing);
+  $('milkBtn').classList.toggle('hidden', dm > 2.3 || milkOpen || craneOpen || flyBird >= 0 || ride || balloonRide || bathing || wingMode);
   let ds = 1e9; for (const s2 of SHEEP) ds = Math.min(ds, Math.hypot(pos.x - s2.x, pos.z - s2.z));
-  $('mofuBtn').classList.toggle('hidden', ds > 2.0 || milkOpen || craneOpen || flyBird >= 0);
+  $('mofuBtn').classList.toggle('hidden', ds > 2.0 || milkOpen || craneOpen || flyBird >= 0 || wingMode);
   // v5.28: 他のプレイヤーに近づいた時だけハグ/ちゅーのボタンを出す (常設ボタンを増やさない)
   let dp = 1e9; for (const r of remotes.values()) dp = Math.min(dp, Math.hypot(pos.x - r.cur.x, pos.z - r.cur.z));
-  const nearPlayer = dp <= 1.8 && !craneOpen && !milkOpen && flyBird < 0 && !ride && !balloonRide && !bathing;
+  const nearPlayer = dp <= 1.8 && !craneOpen && !milkOpen && flyBird < 0 && !ride && !balloonRide && !bathing && !wingMode;
   $('hugBtn').classList.toggle('hidden', !nearPlayer);
   $('chuBtn').classList.toggle('hidden', !nearPlayer);
   const rb = $('rideBtn');
   if (ride) { rb.textContent = '🎠 おりる'; rb.classList.remove('hidden'); }
   else {
     rb.textContent = '🎠 メリーゴーラウンドに乗る';
-    rb.classList.toggle('hidden', Math.hypot(pos.x - CAR_C.x, pos.z - CAR_C.z) > 3.6 || craneOpen || flyBird >= 0);
+    rb.classList.toggle('hidden', Math.hypot(pos.x - CAR_C.x, pos.z - CAR_C.z) > 3.6 || craneOpen || flyBird >= 0 || wingMode);
   }
   // v4.9: 気球が地上にいて空いている時だけ「乗る」ボタンを出す
   const balIdle = !balloonAt || Date.now() - balloonAt > (BAL_CYCLE + 6) * 1000;
-  $('balBtn').classList.toggle('hidden', balloonRide || flyBird >= 0 || !balIdle || craneOpen || Math.hypot(pos.x - BAL_C.x, pos.z - BAL_C.z) > 2.8);
+  $('balBtn').classList.toggle('hidden', balloonRide || flyBird >= 0 || wingMode || !balIdle || craneOpen || Math.hypot(pos.x - BAL_C.x, pos.z - BAL_C.z) > 2.8);
   // v5.12: 湯船の前に立つと「入浴する」、入浴中は「出る」
   const bb = $('bathBtn');
   if (bathing) { bb.textContent = '🛁 出る'; bb.classList.remove('hidden'); }
   else {
     bb.textContent = '🛁 入浴する';
-    bb.classList.toggle('hidden', craneOpen || ride || balloonRide || flyBird >= 0 || Math.hypot(pos.x - BATH_RIM.x, pos.z - BATH_RIM.z) > 2.0);
+    bb.classList.toggle('hidden', craneOpen || ride || balloonRide || flyBird >= 0 || wingMode || Math.hypot(pos.x - BATH_RIM.x, pos.z - BATH_RIM.z) > 2.0);
   }
   // v5.13: 怪鳥。近くの空いている鳥に「乗る」、飛行中は飼育場の上で「おりる」
   const kb = $('birdBtn');
@@ -2664,7 +2664,7 @@ setInterval(() => {
   } else {
     kb.textContent = '🪶 怪鳥に乗る';
     let near = false;
-    if (!craneOpen && !ride && !balloonRide && !bathing) {
+    if (!craneOpen && !ride && !balloonRide && !bathing && !wingMode) {   // v5.37: 翼で飛行中に鳥へ乗れてしまうのを防ぐ
       for (let i = 0; i < 3; i++) {
         if (!birdsBy[i] && Math.hypot(pos.x - PERCHES[i].x, pos.z - PERCHES[i].z) < 2.3) { near = true; break; }
       }
@@ -2846,7 +2846,7 @@ function updateFlight(dt) {
   rideY = (fly.alt + BIRD_SIT) - groundHS(pos.x, pos.z);
 }
 async function mountBird(i) {
-  if (birdBusy || flyBird >= 0 || ride || balloonRide || bathing || craneOpen) return;
+  if (birdBusy || flyBird >= 0 || ride || balloonRide || bathing || craneOpen || wingMode) return;   // v5.37: 翼の飛行とは同時にならない
   birdBusy = true;
   try {
     const { status, data } = await apiAuth('/api/bird', { bird: i });
