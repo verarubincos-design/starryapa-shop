@@ -87,7 +87,7 @@
   #balBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(43,94,140,0.94); color: #fff; border: 1px solid rgba(255,217,160,0.6); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
   #bathBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(24,102,110,0.94); color: #fff; border: 1px solid rgba(255,217,160,0.6); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
   #birdBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(84,60,140,0.94); color: #fff; border: 1px solid rgba(255,217,160,0.6); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
-  #wingBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(70,110,170,0.94); color: #fff; border: 1px solid rgba(200,230,255,0.65); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
+  #wingBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 222px; z-index: 17; background: rgba(70,110,170,0.94); color: #fff; border: 1px solid rgba(200,230,255,0.65); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
   #wingPad { position: fixed; left: 50%; transform: translateX(-50%); bottom: 112px; z-index: 17; display: flex; gap: 8px; justify-content: center; }
   #wingPad.hidden { display: none; }
   #wingPad button { background: rgba(30,30,46,0.88); color: #fff; border: 1px solid rgba(200,230,255,0.55); border-radius: 12px; padding: 12px 16px; font-size: 15px; font-weight: bold; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -96,6 +96,10 @@
   #mofuBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 118px; z-index: 17; background: rgba(96,116,72,0.94); color: #fff; border: 1px solid rgba(255,217,160,0.6); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
   #hugBtn { position: fixed; left: 50%; transform: translateX(-112%); bottom: 170px; z-index: 17; background: rgba(146,64,96,0.94); color: #fff; border: 1px solid rgba(255,217,160,0.6); border-radius: 10px; padding: 10px 16px; font-size: 14px; font-weight: bold; }
   #chuBtn { position: fixed; left: 50%; transform: translateX(12%); bottom: 170px; z-index: 17; background: rgba(178,84,120,0.94); color: #fff; border: 1px solid rgba(255,217,160,0.6); border-radius: 10px; padding: 10px 16px; font-size: 14px; font-weight: bold; }
+  #gateBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(60,80,120,0.94); color: #fff; border: 1px solid rgba(160,200,255,0.65); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
+  #mazeBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(96,84,58,0.94); color: #fff; border: 1px solid rgba(255,217,160,0.6); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
+  #treeBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(70,110,60,0.94); color: #fff; border: 1px solid rgba(255,217,160,0.6); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
+  #stoneBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(150,110,30,0.94); color: #fff; border: 1px solid rgba(255,230,160,0.7); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
   #milkPanel { position: fixed; left: 50%; top: 4%; transform: translateX(-50%); z-index: 24; width: min(94vw, 400px); background: rgba(30,22,14,0.96); border: 1px solid rgba(255,217,160,0.55); border-radius: 14px; padding: 12px 14px; font-size: 13px; color: #fff; }
   #milkPanel h2 { font-size: 15px; color: #ffe9b8; margin-bottom: 8px; }
   #milkMsg { min-height: 2.4em; margin-top: 8px; color: #ffe9b8; }
@@ -139,7 +143,7 @@
 <div id="authScreen" class="screen">
   <div class="card">
     <h1>StarryApa</h1>
-    <div class="sub">みんなで歩ける小さなお店（v5.40）</div>
+    <div class="sub">みんなで歩ける小さなお店（v5.42）</div>
     <div class="tabs">
       <button id="tabLogin" class="active">ログイン</button>
       <button id="tabRegister">新規登録</button>
@@ -241,6 +245,10 @@
 <button id="mofuBtn" class="hidden">🐑 もふもふ</button>
 <button id="hugBtn" class="hidden">🤗 ハグ</button>
 <button id="chuBtn" class="hidden">💗 ちゅー</button>
+<button id="gateBtn" class="hidden">🌀 ゲートに入る</button>
+<button id="mazeBtn" class="hidden">🌀 迷宮に入る</button>
+<button id="treeBtn" class="hidden">🌳 ツリーハウスに登る</button>
+<button id="stoneBtn" class="hidden">⭐ 星の石に触る</button>
 <div id="flyPad" class="hidden">
   <div class="flyRow">
     <button id="flyL">◀ 左</button>
@@ -457,7 +465,7 @@ async function loadAllPts() {
     const row = document.createElement('div');
     row.className = 'prow';
     const head = document.createElement('div');
-    head.textContent = r.name + ' ★' + r.points + (r.wings ? ' 🪽' : '') + (r.doll ? ' 🎁' : '') + (r.isHost ? '（店主）' : '');
+    head.textContent = r.name + ' ★' + r.points + (r.wings ? ' 🪽' : '') + (r.adv ? ' 🗺' : '') + (r.doll ? ' 🎁' : '') + (r.isHost ? '（店主）' : '');
     row.appendChild(head);
     if (!r.isHost) {
       const ctl = document.createElement('div');
@@ -472,6 +480,18 @@ async function loadAllPts() {
         } catch (e) { dollToast('失敗しました'); }
       };
       ctl.appendChild(wb);
+      const ab = document.createElement('button');
+      ab.className = 'gbtn';
+      ab.textContent = r.adv ? '冒険を取り消す' : '🗺 冒険を解放';
+      ab.onclick = async () => {
+        try {
+          await apiAuth('/api/adv/grant', { loginId: r.loginId, adv: !r.adv });
+          dollToast(r.name + 'さんの冒険を' + (!r.adv ? '解放しました' : '取り消しました'));
+          if (me && r.loginId === me.loginId) me.adv = !r.adv;
+          loadAllPts();
+        } catch (e) { dollToast('失敗しました'); }
+      };
+      ctl.appendChild(ab);
       const sel = document.createElement('select');
       sel.className = 'gbtn';
       for (const [v, label] of DOLLS) {
@@ -799,13 +819,23 @@ async function initRoom() {
   const manager = new THREE.LoadingManager();
   const loader = new GLTFLoader(manager);
   const load = url => new Promise((res, rej) => loader.load(url, res, undefined, rej));
+  w2Loader = load;   // v5.42: 冒険ワールドの遅延読み込み用に取っておく
   const jobs = [
     ['room', 'assets/starryapa_room.glb?v=526'],
+    ['gate', 'assets/gate.glb'],   // v5.42: 町側の冒険ゲート (小さいので最初から読む)
     ['vera', DOLL_URL.vera], ['girl', DOLL_URL.girl], ['boy', DOLL_URL.boy], ['pokute', DOLL_URL.pokute], ['hani', DOLL_URL.hani]
   ];
   let done = 0;
   for (const [key, url] of jobs) {
     const gltf = await load(url);
+    if (key === 'gate') {   // v5.42: 公園の西・山のふもと。柱が南北に並び、ポータルは東 (公園側) を向く
+      const g = gltf.scene;
+      g.position.set(-34, 0, 10);
+      g.rotation.y = Math.PI / 2;
+      g.traverse(o => { if (o.isMesh) o.frustumCulled = true; });
+      scene.add(g);
+      continue;
+    }
     if (key === 'room') {
       gltf.scene.traverse(o => {
         if (o.isMesh) { o.frustumCulled = true; }
@@ -1098,6 +1128,7 @@ function lookAtStart() {
 lookAtStart();
 
 const BOXES = [ // [minX, maxX, minZ, maxZ] three.js座標
+  [-34.55, -33.45, 7.15, 8.25], [-34.55, -33.45, 11.75, 12.85],   // v5.42: 冒険ゲートの柱 (公園の西・山のふもと)
   [-2.6, -0.5, -3.45, -2.2],   // アルコーブのデイベッド
   [3.1, 3.95, -3.45, 1.0],     // キッチンカウンター
   [-4.2, -1.2, 1.05, 1.25],    // 間仕切り
@@ -1484,7 +1515,18 @@ const REGIONS = [
   // v5.13: 怪鳥飼育場 (酒屋・イクオハウスの外側) と南側の通路。v5.14: 山の地面 (z〜12.5) とつなげた
   [-50.6, -39.3, 12.5, 28.6],
   // v3.19: 山とその周りの地面
-  [-59.5, -39.3, -12.5, 12.5]
+  [-59.5, -39.3, -12.5, 12.5],
+  // v5.42: 冒険ワールド (中心は町の東600m先。高さは groundH/groundHS 側)
+  [540, 660, 12, 60],          // 入口の広場のある南の高原
+  [540, 624, -60, -7],         // 北の高原 (西)
+  [540, 624, -7, 4],           // 北の帯 (西)
+  [624, 660, -6, 4],           // 北の帯 (東)
+  [624, 660, -60, -44],        // 高原の裏 (北東)
+  [656, 660, -44, -6],         // 東の細い縁
+  [598.85, 601.15, 3.2, 12.8], // 吊り橋のデッキ
+  [636, 641, -24, -6],         // 洞窟の通路
+  [636, 643, -32, -24],        // 洞窟の広間
+  [594, 626, -54, -22]         // 遺跡の迷宮 (地下。表面の北の高原と重なるが階で区別)
 ];
 // v3.19: 地面の高さ。山 (中心(-47,0)・裾の半径12・頂上の半径3.5・高さ5.58) の上だけ高くなる
 const BOXES1F = [ // v5.9: 学校1階の仕切りと家具 (自分が1階にいる時だけ効く)
@@ -1552,6 +1594,19 @@ function inHouse(x, z) { return x > 0.5 && x < 11.5 && z > -24.5 && z < -13.5; }
 function groundHS(x, z) {
   // v5.9: 学校の中。階段は坂として登れる。階の判定は直前の高さ (階段からしか2階へ行けないので連続する)
   let h;
+  if (x > 300) {   // v5.42: 冒険ワールドの階判定 (迷宮・高原・ツリーハウスは直前の高さで判定。学校と同じ方式)
+    const lx = x - 600, lz = z;
+    if (lx >= -6 && lx <= 26 && lz >= -54 && lz <= -22 && selfStandY < -5) h = -11;   // 迷宮の中
+    else {
+      h = groundH(x, z);
+      if (lx >= 36 && lx <= 43 && lz >= -32 && lz <= -6) h = 0;   // 洞窟の中 (高原の下)
+      else if (lx >= 24 && lx <= 56 && lz >= -44 && lz <= -6 && (selfStandY > 3.5 || wingMode)) h = 7;   // 滝の高原の上
+      else if (lx >= -22.1 && lx <= -17.9 && lz >= 30.9 && lz <= 35.1 && selfStandY > 2) h = 4.15;   // ツリーハウスのデッキ
+    }
+    if (h > selfStandY + 0.2) h = selfStandY + 0.2;
+    if (h < selfStandY - 0.2) h = selfStandY - 0.2;
+    return h;
+  }
   if (x >= 3.4 && x <= 9.9 && z >= -15.05 && z <= -14.2) h = 0.06 + 3.12 * Math.min(1, (9.9 - x) / 6.5);  // v5.23: StarryHouseの階段 (南の壁沿いを西へ登る長い直階段・各階+0.8mで16段)
   else if (inHouse(x, z)) h = selfStandY > 1.2 ? 3.18 : 0.06;
   else if (x >= -25.9 && x <= -24.4 && z >= -28.8 && z <= -25.3) h = 0.06 + 2.32 * Math.min(1, (-25.3 - z) / 3.3);  // 階段 (最上段の手前で水平に)
@@ -1563,6 +1618,14 @@ function groundHS(x, z) {
   return h;
 }
 function schoolY(x, z) { return (inSchool(x, z) || inHouse(x, z)) ? groundHS(x, z) : 0; }   // v5.9: 他の人にも階の高さを伝える (ry に載せる)。v5.22: StarryHouseも
+function advY(x, z) {   // v5.42: 冒険ワールドの階オフセットを他の人にも伝える (ry に載せる)
+  if (x <= 300) return 0;
+  const lx = x - 600, lz = z;
+  if (lx >= -6 && lx <= 26 && lz >= -54 && lz <= -22 && selfStandY < -5) return -11;
+  if (lx >= 24 && lx <= 56 && lz >= -44 && lz <= -6 && selfStandY > 3.5) return 7;
+  if (lx >= -22.1 && lx <= -17.9 && lz >= 30.9 && lz <= 35.1 && selfStandY > 2) return 4.15;
+  return 0;
+}
 function collideF(nx, nz, list) {
   const r = 0.3;
   let fx = nx, fz = nz;
@@ -1580,6 +1643,14 @@ function collideF(nx, nz, list) {
   return [fx, fz];
 }
 function groundH(x, z) {
+  if (x > 300) {   // v5.42: 冒険ワールドのベースの高さ (山・吊り橋・峡谷だけ。迷宮/高原/デッキは groundHS 側)
+    const lx = x - 600, lz = z;
+    const dm = Math.hypot(lx + 30, lz + 34);
+    if (dm < 27) return W2_MT_H(dm);
+    if (Math.abs(lx) <= 1.15 && lz >= 3.2 && lz <= 12.8) { const t = (12.8 - lz) / 9.6; return 0.06 - 0.8 * 4 * t * (1 - t); }   // 吊り橋 (少し垂れる)
+    if (Math.abs(lx) < 60 && lz > 4 && lz < 12) return -5;   // 峡谷の川底
+    return 0;
+  }
   // v4.2: スツールに乗る仕様 (v4.1.3) は撤回 — 天井が近くて三人称の視界が崩れるため、ベラの希望で元に戻した
   // v4.1.1: 室内の床板の上面の高さ (床に潜らないように)
   if (x >= -23.0 && x <= -18.6 && z >= -26.7 && z <= -20.3) return 0.10;   // Bar AQUA
@@ -1633,6 +1704,379 @@ function collide(nx, nz) {
   }
   if (!inRegion(fx, fz)) { fx = nx; fz = nz; }  // 押し出しで範囲外に出る場合は押し出しなし
   return [fx, fz];
+}
+
+// ---------------- v5.42: 冒険ワールド (1500ptのごほうび) ----------------
+// 町の東600m先に置いた別ワールド。GLBはゲートを初めて使う時に読み込む。
+// 高さの扱いは学校と同じ方式: groundH はベース (山・橋・峡谷)、groundHS が階 (迷宮/高原/デッキ) を足し、
+// 他の人へは heartbeat の ry に advY として載せる。
+const W2_MT = { x: 570, z: -34 };        // 冒険の山の中心 (ワールド座標)
+const GATE_TOWN = { x: -34, z: 10 };     // 町側ゲート (公園の西・山のふもと)
+const GATE_W2 = { x: 600, z: 50 };       // ワールド2側の帰りゲート
+const MAZE_DOOR = { x: 610, z: -28.2 };  // 遺跡の迷宮の入口 (表面)
+const MAZE_IN = { x: 609, z: -23 };      // 迷宮の中の入口マス
+const TREE_BASE = { x: 580, z: 30 };     // ツリーハウスの木のふもと (湖の東の岸)
+const TREE_DECK = { x: 581.3, z: 34.3 }; // ツリーハウスのデッキ (小屋を避けた空きスペース)
+const STONES = { cave: { x: 638.5, z: -29 }, maze: { x: 613, z: -43 }, summit: { x: 570, z: -34.6 } };   // 星の石の場所
+const W2_RINGS = [[27, 0], [22, 5], [17.5, 10], [13.5, 15], [10, 20], [7, 24.15]];
+function W2_MT_H(r) {
+  if (r >= 27) return 0;
+  if (r <= 7) return 24.15;
+  for (let i = 0; i < W2_RINGS.length - 1; i++) {
+    const [r1, h1] = W2_RINGS[i], [r2, h2] = W2_RINGS[i + 1];
+    if (r <= r1 && r >= r2) return h1 + (h2 - h1) * (r1 - r) / (r1 - r2);
+  }
+  return 0;
+}
+const MAZE_BOXES = [ // v5.42: 迷宮の壁 (gen_maze.py の maze_data.json から生成。ワールド座標)
+  [594.0,626.0,-54.15,-53.85],
+  [596.0,600.0,-52.15,-51.85],
+  [604.0,606.0,-52.15,-51.85],
+  [608.0,612.0,-52.15,-51.85],
+  [614.0,618.0,-52.15,-51.85],
+  [620.0,624.0,-52.15,-51.85],
+  [594.0,598.0,-50.15,-49.85],
+  [602.0,604.0,-50.15,-49.85],
+  [612.0,614.0,-50.15,-49.85],
+  [618.0,622.0,-50.15,-49.85],
+  [604.0,612.0,-48.15,-47.85],
+  [614.0,620.0,-48.15,-47.85],
+  [622.0,624.0,-48.15,-47.85],
+  [600.0,602.0,-46.15,-45.85],
+  [604.0,616.0,-46.15,-45.85],
+  [622.0,626.0,-46.15,-45.85],
+  [596.0,600.0,-44.15,-43.85],
+  [602.0,614.0,-44.15,-43.85],
+  [616.0,618.0,-44.15,-43.85],
+  [620.0,624.0,-44.15,-43.85],
+  [600.0,602.0,-42.15,-41.85],
+  [604.0,618.0,-42.15,-41.85],
+  [622.0,624.0,-42.15,-41.85],
+  [602.0,604.0,-40.15,-39.85],
+  [618.0,620.0,-40.15,-39.85],
+  [622.0,626.0,-40.15,-39.85],
+  [596.0,600.0,-38.15,-37.85],
+  [604.0,614.0,-38.15,-37.85],
+  [618.0,624.0,-38.15,-37.85],
+  [594.0,596.0,-36.15,-35.85],
+  [602.0,606.0,-36.15,-35.85],
+  [614.0,618.0,-36.15,-35.85],
+  [620.0,622.0,-36.15,-35.85],
+  [598.0,602.0,-34.15,-33.85],
+  [616.0,620.0,-34.15,-33.85],
+  [596.0,600.0,-32.15,-31.85],
+  [602.0,610.0,-32.15,-31.85],
+  [612.0,614.0,-32.15,-31.85],
+  [622.0,624.0,-32.15,-31.85],
+  [594.0,596.0,-30.15,-29.85],
+  [608.0,612.0,-30.15,-29.85],
+  [614.0,616.0,-30.15,-29.85],
+  [620.0,622.0,-30.15,-29.85],
+  [596.0,600.0,-28.15,-27.85],
+  [606.0,610.0,-28.15,-27.85],
+  [612.0,620.0,-28.15,-27.85],
+  [622.0,624.0,-28.15,-27.85],
+  [600.0,602.0,-26.15,-25.85],
+  [604.0,608.0,-26.15,-25.85],
+  [610.0,618.0,-26.15,-25.85],
+  [622.0,624.0,-26.15,-25.85],
+  [596.0,604.0,-24.15,-23.85],
+  [608.0,610.0,-24.15,-23.85],
+  [614.0,616.0,-24.15,-23.85],
+  [620.0,622.0,-24.15,-23.85],
+  [594.0,608.0,-22.15,-21.85],
+  [610.0,626.0,-22.15,-21.85],
+  [593.85,594.15,-54.0,-22.0],
+  [595.85,596.15,-54.0,-52.0],
+  [595.85,596.15,-48.0,-44.0],
+  [595.85,596.15,-42.0,-38.0],
+  [595.85,596.15,-36.0,-32.0],
+  [595.85,596.15,-26.0,-24.0],
+  [597.85,598.15,-50.0,-40.0],
+  [597.85,598.15,-38.0,-34.0],
+  [597.85,598.15,-30.0,-26.0],
+  [599.85,600.15,-52.0,-46.0],
+  [599.85,600.15,-42.0,-38.0],
+  [599.85,600.15,-36.0,-34.0],
+  [599.85,600.15,-32.0,-28.0],
+  [599.85,600.15,-26.0,-24.0],
+  [601.85,602.15,-52.0,-42.0],
+  [601.85,602.15,-40.0,-36.0],
+  [601.85,602.15,-34.0,-26.0],
+  [603.85,604.15,-42.0,-40.0],
+  [603.85,604.15,-34.0,-32.0],
+  [603.85,604.15,-30.0,-26.0],
+  [605.85,606.15,-52.0,-48.0],
+  [605.85,606.15,-40.0,-38.0],
+  [605.85,606.15,-36.0,-34.0],
+  [605.85,606.15,-32.0,-28.0],
+  [605.85,606.15,-26.0,-22.0],
+  [607.85,608.15,-54.0,-50.0],
+  [607.85,608.15,-42.0,-40.0],
+  [607.85,608.15,-38.0,-34.0],
+  [607.85,608.15,-26.0,-24.0],
+  [609.85,610.15,-50.0,-48.0],
+  [609.85,610.15,-40.0,-38.0],
+  [609.85,610.15,-36.0,-32.0],
+  [609.85,610.15,-30.0,-26.0],
+  [611.85,612.15,-50.0,-48.0],
+  [611.85,612.15,-42.0,-40.0],
+  [611.85,612.15,-38.0,-34.0],
+  [611.85,612.15,-32.0,-30.0],
+  [611.85,612.15,-26.0,-24.0],
+  [613.85,614.15,-52.0,-50.0],
+  [613.85,614.15,-48.0,-46.0],
+  [613.85,614.15,-44.0,-42.0],
+  [613.85,614.15,-40.0,-32.0],
+  [613.85,614.15,-30.0,-28.0],
+  [613.85,614.15,-24.0,-22.0],
+  [615.85,616.15,-50.0,-48.0],
+  [615.85,616.15,-46.0,-44.0],
+  [615.85,616.15,-42.0,-38.0],
+  [615.85,616.15,-34.0,-30.0],
+  [617.85,618.15,-52.0,-50.0],
+  [617.85,618.15,-46.0,-44.0],
+  [617.85,618.15,-38.0,-36.0],
+  [617.85,618.15,-32.0,-28.0],
+  [617.85,618.15,-26.0,-24.0],
+  [619.85,620.15,-54.0,-52.0],
+  [619.85,620.15,-48.0,-38.0],
+  [619.85,620.15,-36.0,-30.0],
+  [619.85,620.15,-28.0,-22.0],
+  [621.85,622.15,-50.0,-46.0],
+  [621.85,622.15,-42.0,-40.0],
+  [621.85,622.15,-36.0,-34.0],
+  [621.85,622.15,-28.0,-26.0],
+  [623.85,624.15,-52.0,-50.0],
+  [623.85,624.15,-38.0,-28.0],
+  [623.85,624.15,-26.0,-24.0],
+  [625.85,626.15,-54.0,-22.0],
+  [612.4,613.6,-43.6,-42.4]
+];
+const W2_BOXES = [ // v5.42: 冒険ワールドの障害物 (固定分 + Blender 側で集めた木・岩・柱など。ワールド座標)
+  [597.15,598.25,49.45,50.55],
+  [601.75,602.85,49.45,50.55],
+  [604,616,-41,-30.5],
+  [555.5,578.5,30.5,45.5],
+  [560,574,27.5,30.5],
+  [560,574,45.5,48.5],
+  [568.9,571.1,-38.1,-36.7],
+  [598.5,598.8,3.05,3.35],
+  [601.2,601.5,3.05,3.35],
+  [598.5,598.8,12.65,12.95],
+  [601.2,601.5,12.65,12.95],
+  [634.6,635.8,-6,-4.8],
+  [640.2,641.4,-6,-4.8],
+  [563.86,565.46,-49.96,-48.56],
+  [557.72,559.89,-29.71,-27.82],
+  [581.25,582.89,-47.97,-46.54],
+  [567.12,568.38,-49.81,-48.7],
+  [550.59,552.17,-43.15,-41.76],
+  [574.54,575.67,-17.99,-17.01],
+  [551.57,553.01,-21.61,-20.35],
+  [550.9,552.57,-41.27,-39.82],
+  [588.53,590.76,-25.89,-23.94],
+  [565.63,567.25,-15.57,-14.15],
+  [581.55,582.12,36.11,36.61],
+  [575.88,576.77,28.99,29.77],
+  [564.78,565.36,26.84,27.35],
+  [553.74,554.56,31.97,32.69],
+  [552.15,552.84,40.51,41.11],
+  [559.33,559.96,47.31,47.86],
+  [570.72,571.79,48.08,49.01],
+  [579.94,580.62,42.81,43.41],
+  [579.25,580.75,32.25,33.75],
+  [603.4,604.39,49.51,50.49],
+  [568.69,569.01,-31.66,-31.34],
+  [570.99,571.31,-31.66,-31.34],
+  [568.85,571.15,-38.15,-36.65],
+  [569.37,570.63,-35.23,-33.97],
+  [572.1,574.7,-35.65,-33.95],
+  [637.81,639.19,-29.69,-28.31],
+  [601.45,602.55,-42.55,-41.45],
+  [617.45,618.55,-42.55,-41.45],
+  [600.45,601.55,-26.55,-25.45],
+  [618.45,619.55,-27.55,-26.45],
+  [604.45,605.55,-45.55,-44.45],
+  [614.95,616.05,-25.05,-23.95],
+  [615.2,617.8,-33.55,-32.45],
+  [605.0,606.0,-38.5,-37.5],
+  [609.0,610.0,-38.5,-37.5],
+  [599.98,601.02,-33.52,-32.48],
+  [620.55,621.45,-38.45,-37.55],
+  [612.62,613.38,-46.38,-45.62],
+  [603.09,603.91,-21.91,-21.09],
+  [620.16,620.84,-22.84,-22.16],
+  [543.73,544.33,19.81,20.41],
+  [614.48,615.08,40.97,41.57],
+  [580.7,581.3,43.42,44.02],
+  [590.54,591.14,44.03,44.63],
+  [647.72,648.32,49.27,49.87],
+  [550.09,550.69,19.22,19.82],
+  [545.83,546.43,25.54,26.14],
+  [593.6,594.2,57.2,57.8],
+  [595.32,595.92,40.99,41.59],
+  [621.37,621.97,27.85,28.45],
+  [549.77,550.37,53.82,54.42],
+  [606.3,606.9,23.88,24.48],
+  [621.25,621.85,55.8,56.4],
+  [647.04,647.64,22.15,22.75],
+  [586.51,587.11,21.01,21.61],
+  [542.86,543.46,29.31,29.91],
+  [611.54,612.14,43.81,44.41],
+  [641.21,641.81,47.17,47.77],
+  [560.88,561.48,51.98,52.58],
+  [615.14,615.74,56.41,57.01],
+  [644.75,645.35,27.56,28.16],
+  [626.52,627.12,42.1,42.7],
+  [633.46,634.06,57.5,58.1],
+  [619.76,620.36,22.58,23.18],
+  [573.98,574.58,24.51,25.11],
+  [636.77,637.37,40.27,40.87],
+  [623.15,623.75,46.06,46.66],
+  [649.82,650.42,45.52,46.12],
+  [609.93,610.53,40.86,41.46],
+  [605.69,606.29,26.63,27.23],
+  [551.95,552.55,46.33,46.93],
+  [646.3,646.9,44.3,44.9],
+  [571.98,572.58,21.63,22.23],
+  [606.33,606.93,27.52,28.12],
+  [644.21,644.81,34.93,35.53],
+  [609.88,610.48,32.63,33.23],
+  [592.01,592.61,47.84,48.44],
+  [546.06,546.66,32.26,32.86],
+  [617.05,617.65,54.99,55.59],
+  [635.2,635.8,17.93,18.53],
+  [607.93,608.53,51.69,52.29],
+  [592.4,593.0,55.72,56.32],
+  [655.92,656.52,56.93,57.53],
+  [577.08,577.68,50.53,51.13],
+  [642.21,642.81,21.35,21.95],
+  [633.58,634.18,49.9,50.5],
+  [561.78,562.38,50.33,50.93],
+  [545.89,546.49,39.68,40.28],
+  [647.29,647.89,54.29,54.89],
+  [590.99,591.59,50.44,51.04],
+  [593.91,594.51,42.56,43.16],
+  [577.41,578.01,24.99,25.59],
+  [581.89,582.49,54.86,55.46],
+  [603.65,604.25,29.19,29.79],
+  [635.29,635.89,17.25,17.85],
+  [559.52,560.12,22.18,22.78],
+  [646.97,647.57,55.81,56.41],
+  [608.56,609.16,23.35,23.95],
+  [566.58,567.18,-5.01,-4.41],
+  [652.45,653.05,-50.15,-49.55],
+  [544.12,544.72,-15.89,-15.29],
+  [557.77,558.37,-8.36,-7.76],
+  [584.2,584.8,-8.05,-7.45],
+  [635.77,636.37,-55.26,-54.66],
+  [588.71,589.31,-8.56,-7.96],
+  [654.86,655.46,-54.01,-53.41],
+  [656.26,656.86,-47.6,-47.0],
+  [567.31,567.91,-1.07,-0.47],
+  [586.19,586.79,-3.26,-2.66],
+  [570.86,571.46,-6.25,-5.65],
+  [581.52,582.12,-7.42,-6.82],
+  [580.95,581.55,-3.46,-2.86],
+  [544.86,545.46,-49.24,-48.64],
+  [649.24,649.84,-3.2,-2.6],
+  [549.67,550.27,0.39,0.99],
+  [636.13,636.73,-56.07,-55.47],
+  [627.39,627.99,-51.97,-51.37],
+  [543.7,544.3,-53.1,-52.5],
+  [547.05,547.65,-8.68,-8.08],
+  [640.8,641.4,-47.83,-47.23],
+  [648.04,648.64,-54.26,-53.66],
+  [612.26,612.86,-54.85,-54.25],
+  [608.79,609.39,-55.31,-54.71],
+  [655.32,655.92,-55.74,-55.14],
+  [641.47,642.07,-58.01,-57.41],
+  [656.56,657.16,-2.73,-2.13],
+  [544.12,544.72,-50.04,-49.44],
+  [617.15,617.75,-54.85,-54.25],
+  [595.57,596.17,-48.93,-48.33],
+  [634.31,634.91,-52.71,-52.11],
+  [649.84,650.44,-55.27,-54.67],
+  [618.37,618.97,-14.39,-13.79],
+  [646.03,646.63,-46.05,-45.45],
+  [597.74,598.34,-50.59,-49.99],
+  [582.38,582.98,-8.01,-7.41],
+  [595.2,595.8,-56.34,-55.74],
+  [656.66,657.26,-45.64,-45.04],
+  [608.47,609.07,-49.7,-49.1],
+  [575.68,576.28,-6.82,-6.22],
+  [625.55,626.15,-52.56,-51.96],
+  [595.67,596.27,-48.27,-47.67],
+  [603.95,604.55,-54.61,-54.01],
+  [546.67,547.27,-8.64,-8.04],
+  [649.1,649.7,-48.92,-48.32],
+  [545.83,546.43,-2.88,-2.28],
+  [593.31,593.91,-5.46,-4.86],
+  [643.67,644.27,-57.25,-56.65],
+  [548.61,549.21,-4.47,-3.87],
+  [580.7,581.3,-1.61,-1.01],
+  [637.59,638.19,-47.76,-47.16],
+  [594.2,594.8,44.7,45.3],
+  [605.5,606.1,44.2,44.8],
+  [632.2,632.8,-8.3,-7.7],
+  [595.7,596.3,-27.3,-26.7],
+  [624.7,625.3,-47.3,-46.7]
+];
+const W2_BOXES_DECK = [ // v5.42: ツリーハウスのデッキの上だけ効く障害物 (小屋)
+  [578.35,580.55,31.4,33.5]
+];
+let advProg = { cave: false, maze: false, summit: false, cleared: false };
+let world2Loaded = false, world2Loading = false, w2Loader = null;
+let gateGlowMat = null; const stoneMats = {};
+let celebrated = false, tumble = null, noFlyToastAt = 0;
+function inW2() { return pos.x > 300; }
+function inMaze() { return pos.x > 300 && selfStandY < -5; }
+function teleport(x, z, standY) { pos.x = x; pos.z = z; selfStandY = standY; }
+async function loadWorld2() {
+  if (world2Loaded || world2Loading || !w2Loader) return;
+  world2Loading = true;
+  try {
+    const gltf = await w2Loader('assets/world2.glb');
+    const s = gltf.scene;
+    s.position.set(600, 0, 0);
+    s.traverse(o => {
+      if (!o.isMesh) return;
+      o.frustumCulled = true;
+      if (o.name === 'stone_cave' || o.name === 'stone_maze' || o.name === 'stone_summit' || o.name === 'stone_gate2') {
+        o.material = o.material.clone();
+        stoneMats[o.name] = o.material;
+      }
+      if (o.name === 'gate2_glow') { o.material = o.material.clone(); gateGlowMat = o.material; }
+    });
+    scene.add(s);
+    const mk = (x, y, z, c, i, d) => { const L = new THREE.PointLight(c, i, d, 2); L.position.set(x, y, z); scene.add(L); dynLights.push(L); };
+    mk(638.5, 1.6, -18, 0x9fd0ff, 10, 10);   // 洞窟の通路
+    mk(638.5, 1.8, -29, 0xffd9a0, 10, 11);   // 洞窟の広間 (星の石)
+    mk(610, -9.2, -38, 0xbfd8ff, 12, 13);    // 迷宮の中央
+    mk(613, -9.2, -43, 0xffd9a0, 8, 9);      // 迷宮の星の石
+    world2Loaded = true;
+    applyAdvVisuals();
+  } catch (e) { console.error('world2 load failed', e); }
+  world2Loading = false;
+}
+function applyAdvVisuals() {   // 自分の進み具合に合わせて星の石と帰りゲートの光を変える
+  const set = (name, on) => { const m = stoneMats[name]; if (m) m.emissiveIntensity = on ? 2.6 : 0.35; };
+  set('stone_cave', advProg.cave); set('stone_maze', advProg.maze); set('stone_summit', advProg.summit); set('stone_gate2', advProg.cleared);
+  if (gateGlowMat) gateGlowMat.emissiveIntensity = advProg.cleared ? 3.2 : 1.4;
+}
+async function fetchAdvState() {
+  try { const { data } = await apiAuth('/api/adv/state', {}); if (data && data.progress) { advProg = data.progress; applyAdvVisuals(); } } catch (e) {}
+}
+function updateTumble(dt) {   // 山の中腹チェックを未クリアで越えたら、ふもとまで転げ落ちる
+  rideY = 0;
+  tumble.t += dt;
+  const u = Math.min(1, tumble.t / 1.4);
+  const r = tumble.r0 + (26.5 - tumble.r0) * u;
+  pos.x = Math.max(542, Math.min(658, W2_MT.x + r * Math.cos(tumble.ang)));
+  pos.z = Math.max(-58, Math.min(58, W2_MT.z + r * Math.sin(tumble.ang)));
+  yaw += dt * 7;
+  if (u >= 1) { tumble = null; dollToast('つるっ！転げ落ちた…他のダンジョンを先にクリアしよう'); }
 }
 
 const keys = {};
@@ -1934,13 +2378,22 @@ function renderLoop() {
     if (wingMode && wAlt > 1.2) {
       // v5.33: 高く飛んでいる間は柵や家具を越えられる (衝突判定なし)。町の範囲だけは守る (怪鳥と同じ円)
       let nx = pos.x + mx * sp, nz = pos.z + mz * sp;
-      const dx = nx + 15, dz = nz - 5, dd = Math.hypot(dx, dz);
-      if (dd > 105) { nx = -15 + dx / dd * 105; nz = 5 + dz / dd * 105; }
+      if (nx > 300 || pos.x > 300) {   // v5.42: 冒険ワールドの飛行範囲は島の円の中だけ (町とは行き来できない)
+        const dx = nx - 600, dz = nz, dd = Math.hypot(dx, dz);
+        if (dd > 78) { nx = 600 + dx / dd * 78; nz = dz / dd * 78; }
+      } else {
+        const dx = nx + 15, dz = nz - 5, dd = Math.hypot(dx, dz);
+        if (dd > 105) { nx = -15 + dx / dd * 105; nz = 5 + dz / dd * 105; }
+      }
       pos.x = nx; pos.z = nz;
     } else {
       let [nx, nz] = collide(pos.x + mx * sp, pos.z + mz * sp);
       if (inSchool(nx, nz)) [nx, nz] = collideF(nx, nz, selfStandY > 1.2 ? BOXES2F : BOXES1F);   // v5.9: 学校の家具は階ごとに
       if (inHouse(nx, nz)) [nx, nz] = collideF(nx, nz, selfStandY > 1.2 ? HOUSE_BOXES2F : HOUSE_BOXES1F);   // v5.22: StarryHouseの家具は階ごとに
+      if (nx > 300) {   // v5.42: 冒険ワールドの障害物 (迷宮の中とデッキの上は専用リスト)
+        if (selfStandY < -5) [nx, nz] = collideF(nx, nz, MAZE_BOXES);
+        else { [nx, nz] = collideF(nx, nz, W2_BOXES); if (selfStandY > 2) [nx, nz] = collideF(nx, nz, W2_BOXES_DECK); }
+      }
       pos.x = nx; pos.z = nz;
     }
   }
@@ -1967,6 +2420,8 @@ function renderLoop() {
     rideY = -0.14;
   } else if (flyBird >= 0 && fly) {
     updateFlight(dt);   // v5.13: 怪鳥で飛行中
+  } else if (tumble) {
+    updateTumble(dt);   // v5.42: 冒険の山で転げ落ち中
   } else if (wingMode) {
     updateWings(dt);   // v5.33: 翼で飛行中
   } else rideY = 0;
@@ -2033,6 +2488,10 @@ function renderLoop() {
     else if (inHou) { camMinX2 = 0.3; camMaxX2 = 11.7; camMinZ2 = -24.7; camMaxZ2 = -13.3; }
     else if (inHouseArea) { camMinX2 = -5.8; camMaxX2 = 12.2; camMinZ2 = -25.2; camMaxZ2 = -4.6; }
     if (flying) { camMinX2 = -75; camMaxX2 = 15; camMinZ2 = -50; camMaxZ2 = 50; }
+    if (pos.x > 300) {   // v5.42: 冒険ワールドは開けた空なので島全体。迷宮の中は迷宮の範囲だけ
+      camMinX2 = 534; camMaxX2 = 666; camMinZ2 = -66; camMaxZ2 = 66;
+      if (selfStandY < -5) { camMinX2 = 594; camMaxX2 = 626; camMinZ2 = -54; camMaxZ2 = -22; }
+    }
     let tMax = D;
     if (fwdX > 0.0001) tMax = Math.min(tMax, (pos.x - camMinX2) / fwdX);
     else if (fwdX < -0.0001) tMax = Math.min(tMax, (camMaxX2 - pos.x) / -fwdX);
@@ -2045,6 +2504,7 @@ function renderLoop() {
       let bt = tMax;
       const cy0 = myY + 1.45 - pitch * 0.8;   // v5.24: 名目カメラ高さ。〈StarryHouse〉では、これより低い家具 (手すり・カウンター・棚など) の頭越しにカメラを引く (2階で真上視点に化けたり壁に張り付く対策)
       const lists = inSch ? [[BOXES, null], [(selfStandY > 1.2 ? BOXES2F : BOXES1F), null]] : (inHou ? [[BOXES, null], (selfStandY > 1.2 ? [HOUSE_BOXES2F, HOUSE_TOPS2F] : [HOUSE_BOXES1F, HOUSE_TOPS1F])] : [[BOXES, null]]);
+      if (pos.x > 300) { lists.push([W2_BOXES, null]); if (selfStandY < -5) lists.push([MAZE_BOXES, null]); }   // v5.42
       for (const [lst, tops] of lists) for (let bi = 0; bi < lst.length; bi++) {
         const b = lst[bi];
         if (tops && cy0 > tops[bi]) continue;
@@ -2332,7 +2792,7 @@ function restoreArm(r) {
 }
 
 function startRoomLoops() {
-  hbTimer = setInterval(() => { apiAuth('/api/heartbeat', { x: pos.x, z: pos.z, yaw, ry: rideY + schoolY(pos.x, pos.z) }).catch(() => {}); }, 250);
+  hbTimer = setInterval(() => { apiAuth('/api/heartbeat', { x: pos.x, z: pos.z, yaw, ry: rideY + schoolY(pos.x, pos.z) + advY(pos.x, pos.z) }).catch(() => {}); }, 250);
   plTimer = setInterval(() => { pollPlayers().catch(() => {}); }, 300);
   msgTimer = setInterval(() => { pollMessages().catch(() => {}); }, 600);
   pollPlayers().catch(() => {});
@@ -2667,7 +3127,7 @@ $('boardInput').addEventListener('keydown', e => {
   else if (e.key === 'Escape') $('boardInput').blur();
 });
 setInterval(() => {
-  if (!inRoom) { $('boardBtn').classList.add('hidden'); $('fwBtn').classList.add('hidden'); $('craneBtn').classList.add('hidden'); $('rideBtn').classList.add('hidden'); $('balBtn').classList.add('hidden'); $('bathBtn').classList.add('hidden'); $('birdBtn').classList.add('hidden'); $('flyPad').classList.add('hidden'); $('wingBtn').classList.add('hidden'); $('wingPad').classList.add('hidden'); $('milkBtn').classList.add('hidden'); $('mofuBtn').classList.add('hidden'); $('hugBtn').classList.add('hidden'); $('chuBtn').classList.add('hidden'); return; }
+  if (!inRoom) { $('boardBtn').classList.add('hidden'); $('fwBtn').classList.add('hidden'); $('craneBtn').classList.add('hidden'); $('rideBtn').classList.add('hidden'); $('balBtn').classList.add('hidden'); $('bathBtn').classList.add('hidden'); $('birdBtn').classList.add('hidden'); $('flyPad').classList.add('hidden'); $('wingBtn').classList.add('hidden'); $('wingPad').classList.add('hidden'); $('milkBtn').classList.add('hidden'); $('mofuBtn').classList.add('hidden'); $('hugBtn').classList.add('hidden'); $('chuBtn').classList.add('hidden'); $('gateBtn').classList.add('hidden'); $('mazeBtn').classList.add('hidden'); $('treeBtn').classList.add('hidden'); $('stoneBtn').classList.add('hidden'); return; }
   const d = Math.hypot(pos.x - BOARD_POS.x, pos.z - BOARD_POS.z);
   $('boardBtn').classList.toggle('hidden', d > 2.6 || flyBird >= 0 || wingMode);   // v5.38: 翼で飛行中は出さない (翼パッドとかぶる)
   const df = Math.hypot(pos.x - FW_POS.x, pos.z - FW_POS.z);
@@ -2721,6 +3181,39 @@ setInterval(() => {
   const canWing = !!(me && me.wings) && flyBird < 0 && !ride && !balloonRide && !bathing && !craneOpen && !milkOpen;
   wb.classList.toggle('hidden', !canWing);
   if (canWing) wb.textContent = wingMode ? '🪽 おりる' : '🪽 とぶ';
+  // v5.42: 冒険ワールドのボタン (近づいた時だけ出す。常設ボタンは増やさない)
+  const gb = $('gateBtn');
+  if (!inW2()) {
+    gb.textContent = '🌀 ゲートに入る';
+    gb.classList.toggle('hidden', Math.hypot(pos.x - GATE_TOWN.x, pos.z - GATE_TOWN.z) > 3.2 || wingMode || flyBird >= 0 || ride || balloonRide || bathing || craneOpen);
+    $('mazeBtn').classList.add('hidden'); $('treeBtn').classList.add('hidden'); $('stoneBtn').classList.add('hidden');
+  } else {
+    gb.textContent = '🌀 町へもどる';
+    gb.classList.toggle('hidden', Math.hypot(pos.x - GATE_W2.x, pos.z - GATE_W2.z) > 3.4 || wingMode || flyBird >= 0);
+    const mb = $('mazeBtn');
+    mb.textContent = inMaze() ? '🌀 迷宮から出る' : '🌀 迷宮に入る';
+    mb.classList.toggle('hidden', !(inMaze() || (Math.hypot(pos.x - MAZE_DOOR.x, pos.z - MAZE_DOOR.z) < 2.6 && selfStandY > -5)) || wingMode);
+    const tb = $('treeBtn');
+    const onDeck = selfStandY > 2 && pos.x > 577 && pos.x < 583 && pos.z > 30 && pos.z < 36;
+    tb.textContent = onDeck ? '🌳 降りる' : '🌳 ツリーハウスに登る';
+    tb.classList.toggle('hidden', !(onDeck || Math.hypot(pos.x - TREE_BASE.x, pos.z - TREE_BASE.z) < 2.6) || wingMode);
+    let nearStone = '';
+    for (const k of ['cave', 'maze', 'summit']) { const s = STONES[k]; if (Math.hypot(pos.x - s.x, pos.z - s.z) < 2.4) nearStone = k; }
+    const sb = $('stoneBtn');
+    sb.dataset.stone = nearStone;
+    sb.classList.toggle('hidden', !nearStone || wingMode);
+    // 冒険の山: 禁飛エリアに入ったら強制着陸。中腹チェックを未クリアで越えたら転落
+    const dm = Math.hypot(pos.x - W2_MT.x, pos.z - W2_MT.z);
+    if (wingMode && dm < 30 && wingPhase !== 'down') { wingPhase = 'down'; if (Date.now() - noFlyToastAt > 5000) { noFlyToastAt = Date.now(); dollToast('この山では飛べない！'); } }
+    if (!tumble && !wingMode && dm < 27 && W2_MT_H(dm) > 11 && selfStandY > 10 && !(advProg.cave && advProg.maze)) {
+      tumble = { t: 0, r0: dm, ang: Math.atan2(pos.z - W2_MT.z, pos.x - W2_MT.x) };
+    }
+    // 峡谷の川に落ちたら橋の南のたもとへ戻す
+    const lx = pos.x - 600;
+    if (!wingMode && pos.z > 4 && pos.z < 12 && Math.abs(lx) < 60 && selfStandY < -4) {
+      teleport(600, 14, 0); dollToast('川に落ちた！橋のたもとに戻された');
+    }
+  }
 }, 300);
 
 // ---------- メリーゴーラウンド乗車 (v4.6): 近づくとボタン、一番近い馬の横に立って一緒に回る ----------
@@ -2831,9 +3324,47 @@ $('wingBtn').onclick = () => {
   if (!me || !me.wings) return;
   if (!wingMode) {
     if (ride || balloonRide || bathing || flyBird >= 0 || craneOpen) return;
+    if (selfStandY < -5) { dollToast('ここでは飛べない'); return; }   // v5.42: 迷宮の中
+    if (inW2() && Math.hypot(pos.x - W2_MT.x, pos.z - W2_MT.z) < 30) { dollToast('この山では飛べない！'); return; }   // v5.42: 冒険の山は禁飛
     wingMode = true; wingPhase = 'up';
     $('wingPad').classList.remove('hidden');
   } else if (wingPhase !== 'down') wingPhase = 'down';
+};
+// ---------- v5.42: 冒険ワールドのゲートと仕掛け ----------
+$('gateBtn').onclick = async () => {
+  if (!inW2()) {
+    if (!(me && me.adv)) { dollToast('1500ポイントで解放される場所みたい…'); return; }
+    if (!world2Loaded) {
+      dollToast('冒険ワールドを読み込み中…');
+      await loadWorld2();
+      if (!world2Loaded) { dollToast('読み込みに失敗しました'); return; }
+    }
+    teleport(600, 47, 0);
+    fetchAdvState();
+  } else {
+    const wasCleared = advProg.cleared;
+    teleport(-30.5, 10, 0);
+    if (wasCleared && !celebrated) { celebrated = true; setTimeout(() => dollToast('🎉 冒険制覇！おつかれさま！'), 400); }
+  }
+};
+$('mazeBtn').onclick = () => {
+  if (inMaze()) teleport(MAZE_DOOR.x, MAZE_DOOR.z, 0);
+  else teleport(MAZE_IN.x, MAZE_IN.z, -11);
+};
+$('treeBtn').onclick = () => {
+  if (selfStandY > 2) teleport(TREE_BASE.x, TREE_BASE.z, 0);
+  else teleport(TREE_DECK.x, TREE_DECK.z, 4.15);
+};
+$('stoneBtn').onclick = async () => {
+  const k = $('stoneBtn').dataset.stone;
+  if (!k) return;
+  if (advProg[k]) { dollToast('もう光っている'); return; }
+  try {
+    const { data } = await apiAuth('/api/adv/touch', { stone: k });
+    if (data && data.progress) { advProg = data.progress; applyAdvVisuals(); }
+    dollToast(k === 'cave' ? '洞窟クリア！⭐' : k === 'maze' ? '迷宮クリア！⭐' : '山頂クリア！⭐');
+    if (advProg.cleared) setTimeout(() => dollToast('全部の星の石が光った！帰りのゲートへ行こう'), 600);
+  } catch (e) { dollToast('失敗しました'); }
 };
 for (const [bid, k] of [['wingU', 'u'], ['wingD', 'd']]) {
   const b = $(bid);
