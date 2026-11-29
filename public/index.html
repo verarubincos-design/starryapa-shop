@@ -136,7 +136,7 @@
 <div id="authScreen" class="screen">
   <div class="card">
     <h1>StarryApa</h1>
-    <div class="sub">みんなで歩ける小さなお店（v5.37）</div>
+    <div class="sub">みんなで歩ける小さなお店（v5.38）</div>
     <div class="tabs">
       <button id="tabLogin" class="active">ログイン</button>
       <button id="tabRegister">新規登録</button>
@@ -2624,7 +2624,7 @@ $('boardInput').addEventListener('keydown', e => {
 setInterval(() => {
   if (!inRoom) { $('boardBtn').classList.add('hidden'); $('fwBtn').classList.add('hidden'); $('craneBtn').classList.add('hidden'); $('rideBtn').classList.add('hidden'); $('balBtn').classList.add('hidden'); $('bathBtn').classList.add('hidden'); $('birdBtn').classList.add('hidden'); $('flyPad').classList.add('hidden'); $('wingBtn').classList.add('hidden'); $('wingPad').classList.add('hidden'); $('milkBtn').classList.add('hidden'); $('mofuBtn').classList.add('hidden'); $('hugBtn').classList.add('hidden'); $('chuBtn').classList.add('hidden'); return; }
   const d = Math.hypot(pos.x - BOARD_POS.x, pos.z - BOARD_POS.z);
-  $('boardBtn').classList.toggle('hidden', d > 2.6 || flyBird >= 0);
+  $('boardBtn').classList.toggle('hidden', d > 2.6 || flyBird >= 0 || wingMode);   // v5.38: 翼で飛行中は出さない (翼パッドとかぶる)
   const df = Math.hypot(pos.x - FW_POS.x, pos.z - FW_POS.z);
   $('fwBtn').classList.toggle('hidden', df > 3.0 || flyBird >= 0 || wingMode);   // v5.37: 翼で飛行中は出さない
   let dc = 1e9;
