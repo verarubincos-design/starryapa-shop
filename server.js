@@ -1,4 +1,5 @@
 // StarryApa みんなで歩けるお店 (Render用スタンドアロン版) v5.16
+// v5.33: 1500ptの冒険ワールド (アカウントに adv を保存。店主は最初から解放。/api/adv/grant で店主が解放。冒険の進み具合は adv_progress に保存し、/api/adv/touch と /api/adv/state で読み書きする)。ワールド本体はクライアント/GLB側。
 // v5.30: 1000ptの翼 (アカウントに wings を保存。店主は最初から解放。/api/wings/grant で店主が解放し、/api/me と /api/players で全員に配る)。飛行の高さは従来の ry 中継に載せるので追加の同期はなし。
 // v5.16: ポイント制 (ログイン/花火/クレーン/気球/怪鳥/メリーゴーラウンド/掲示板/入浴で加算、Neon保存、ランキングと店主一覧)。
 // v4.6: メリーゴーラウンド乗車用に、heartbeat の ry (足元の高さオフセット) を中継する。
@@ -50,6 +51,7 @@ if (DATABASE_URL) {
 
 let boardMem = [];      // フォールバック時の掲示板 (メモリ内)
 let nextBoardId = 1;
+const advMem = new Map();   // v5.33: 冒険の進み具合キャッシュ loginId -> {cave, maze, summit, cleared} (DB時は起動時に読み込み、touch で書き戻す)
 
 async function storeInit() {
   if (!pool) { loadData(); return; }
@@ -85,14 +87,26 @@ async function storeInit() {
     )`);
     await pool.query('ALTER TABLE accounts ADD COLUMN IF NOT EXISTS doll TEXT'); // v5.29: オリジナル人形の解放
     await pool.query('ALTER TABLE accounts ADD COLUMN IF NOT EXISTS wings BOOLEAN DEFAULT FALSE'); // v5.30: 翼の解放
+    await pool.query('ALTER TABLE accounts ADD COLUMN IF NOT EXISTS adv BOOLEAN DEFAULT FALSE'); // v5.33: 冒険ワールドの解放
+    await pool.query(`CREATE TABLE IF NOT EXISTS adv_progress (
+      login_id TEXT PRIMARY KEY,
+      cave BOOLEAN NOT NULL DEFAULT FALSE,
+      maze BOOLEAN NOT NULL DEFAULT FALSE,
+      summit BOOLEAN NOT NULL DEFAULT FALSE,
+      cleared BOOLEAN NOT NULL DEFAULT FALSE
+    )`); // v5.33: 冒険の進み具合 (星の石3つ)
     const r = await pool.query('SELECT * FROM accounts');
     for (const row of r.rows) {
       accounts.set(row.login_id, {
         loginId: row.login_name, salt: row.salt, hash: row.hash,
         displayName: row.display_name, avatarType: row.avatar_type,
-        avatarColor: row.avatar_color, isHost: row.is_host, doll: row.doll || null, wings: !!row.wings,
+        avatarColor: row.avatar_color, isHost: row.is_host, doll: row.doll || null, wings: !!row.wings, adv: !!row.adv,
         createdAt: Number(row.created_at)
       });
+    }
+    const pr = await pool.query('SELECT * FROM adv_progress');
+    for (const row of pr.rows) {
+      advMem.set(row.login_id, { cave: !!row.cave, maze: !!row.maze, summit: !!row.summit, cleared: !!row.cleared });
     }
     console.log('DB接続OK: アカウント ' + r.rows.length + ' 件を読み込みました');
   } catch (e) {
@@ -105,10 +119,10 @@ async function storeInit() {
 async function storeSaveAccount(a) {
   if (!pool) { saveData(); return; }
   await pool.query(
-    `INSERT INTO accounts (login_id, login_name, salt, hash, display_name, avatar_type, avatar_color, is_host, created_at, doll, wings)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+    `INSERT INTO accounts (login_id, login_name, salt, hash, display_name, avatar_type, avatar_color, is_host, created_at, doll, wings, adv)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
     [a.loginId.toLowerCase(), a.loginId, a.salt, a.hash, a.displayName,
-     a.avatarType, a.avatarColor, !!a.isHost, a.createdAt, a.doll || null, !!a.wings]
+     a.avatarType, a.avatarColor, !!a.isHost, a.createdAt, a.doll || null, !!a.wings, !!a.adv]
   );
 }
 
@@ -220,7 +234,7 @@ async function pointsAll() {
     for (const row of r.rows) totals.set(row.login_id, row.pts);
   }
   const list = [];
-  for (const [key, a] of accounts) list.push({ name: a.displayName, loginId: a.loginId, points: totals.get(key) || 0, doll: a.doll || null, wings: !!(a.wings || a.isHost), isHost: !!a.isHost });   // v5.32: 店主パネル用に解放状態も返す
+  for (const [key, a] of accounts) list.push({ name: a.displayName, loginId: a.loginId, points: totals.get(key) || 0, doll: a.doll || null, wings: !!(a.wings || a.isHost), adv: !!(a.adv || a.isHost), isHost: !!a.isHost });   // v5.32: 店主パネル用に解放状態も返す / v5.33: 冒険の解放状態も追加
   list.sort((a, b) => b.points - a.points);
   return list;
 }
@@ -238,7 +252,7 @@ async function ensureHostAccount() {
   const account = {
     loginId: HOST_LOGIN_ID, salt, hash: hashPw(pw, salt),
     displayName: HOST_DISPLAY_NAME, avatarType: 'vera', avatarColor: 'violet',
-    isHost: HOST_LOGIN_ID === 'vera', createdAt: Date.now()
+    isHost: HOST_LOGIN_ID === 'vera', adv: false, createdAt: Date.now()
   };
   accounts.set(HOST_LOGIN_ID, account);
   try { await storeSaveAccount(account); } catch (e) { console.error('店主アカウントの保存に失敗:', e.message); }
@@ -296,7 +310,7 @@ function hashPw(pw, salt) {
   return crypto.pbkdf2Sync(pw, salt, 100000, 32, 'sha256').toString('hex');
 }
 function publicAccount(a) {
-  return { loginId: a.loginId, displayName: a.displayName, avatarType: a.avatarType, avatarColor: a.avatarColor, isHost: a.isHost, doll: a.doll || null, wings: !!(a.wings || a.isHost) };   // v5.30: 店主は最初から翼あり
+  return { loginId: a.loginId, displayName: a.displayName, avatarType: a.avatarType, avatarColor: a.avatarColor, isHost: a.isHost, doll: a.doll || null, wings: !!(a.wings || a.isHost), adv: !!(a.adv || a.isHost) };   // v5.30: 店主は最初から翼あり / v5.33: 冒険も店主は最初から解放
 }
 function authOf(body) {
   if (!body || !body.token) return null;
@@ -320,7 +334,7 @@ async function apiRegister(body, res) {
   const salt = crypto.randomBytes(16).toString('hex');
   const account = {
     loginId, salt, hash: hashPw(password, salt), displayName, avatarType, avatarColor,
-    isHost: key === 'vera', doll: null, wings: false, createdAt: Date.now()
+    isHost: key === 'vera', doll: null, wings: false, adv: false, createdAt: Date.now()
   };
   accounts.set(key, account);
   try {
@@ -399,7 +413,7 @@ function apiPlayers(body, res) {
     if (!acc) continue;
     list.push({
       id: key, name: acc.displayName, avatarType: acc.avatarType, avatarColor: acc.avatarColor,
-      isHost: acc.isHost, wings: !!(acc.wings || acc.isHost), x: p.x, z: p.z, yaw: p.yaw, ry: p.ry || 0,
+      isHost: acc.isHost, wings: !!(acc.wings || acc.isHost), adv: !!(acc.adv || acc.isHost), x: p.x, z: p.z, yaw: p.yaw, ry: p.ry || 0,
       joinedAt: p.joinedAt, emote: p.emote, emoteAt: p.emoteAt
     });
   }
@@ -599,6 +613,52 @@ async function apiWingsGrant(body, res) {
   return sendJson(res, 200, { ok: true, account: publicAccount(target) });
 }
 
+// v5.33: 店主が冒険ワールドを解放する (1500pt到達の確認後に使う)。adv:false で取り消しもできる
+async function apiAdvGrant(body, res) {
+  const a = authOf(body);
+  if (!a) return sendJson(res, 401, { authFailed: true });
+  if (!a.isHost) return sendJson(res, 403, { error: '店主だけが渡せます' });
+  const key = String(body.loginId || '').trim().toLowerCase();
+  const target = accounts.get(key);
+  if (!target) return sendJson(res, 404, { error: 'そのアカウントがありません' });
+  target.adv = body.adv !== false;
+  if (pool) { try { await pool.query('UPDATE accounts SET adv = $1 WHERE login_id = $2', [!!target.adv, key]); } catch (e) { console.error('冒険付与のDB保存に失敗:', e.message); } }
+  else saveData();
+  return sendJson(res, 200, { ok: true, account: publicAccount(target) });
+}
+
+// v5.33: 冒険の進み具合 (星の石: cave=洞窟 / maze=遺跡の迷路 / summit=山頂)。3つ揃うと cleared
+function advProgressOf(key) {
+  return advMem.get(key) || { cave: false, maze: false, summit: false, cleared: false };
+}
+
+async function apiAdvState(body, res) {
+  const a = authOf(body);
+  if (!a) return sendJson(res, 401, { authFailed: true });
+  return sendJson(res, 200, { ok: true, progress: advProgressOf(a.loginId.toLowerCase()) });
+}
+
+async function apiAdvTouch(body, res) {
+  const a = authOf(body);
+  if (!a) return sendJson(res, 401, { authFailed: true });
+  const stone = String(body.stone || '');
+  if (!['cave', 'maze', 'summit'].includes(stone)) return sendJson(res, 400, { error: '不明な石です' });
+  const key = a.loginId.toLowerCase();
+  const prog = { ...advProgressOf(key) };
+  prog[stone] = true;
+  prog.cleared = !!(prog.cave && prog.maze && prog.summit);
+  advMem.set(key, prog);
+  if (pool) {
+    try {
+      await pool.query(
+        `INSERT INTO adv_progress (login_id, cave, maze, summit, cleared) VALUES ($1, $2, $3, $4, $5)
+         ON CONFLICT (login_id) DO UPDATE SET cave = $2, maze = $3, summit = $4, cleared = $5`,
+        [key, prog.cave, prog.maze, prog.summit, prog.cleared]);
+    } catch (e) { console.error('冒険進捗のDB保存に失敗:', e.message); }
+  }
+  return sendJson(res, 200, { ok: true, progress: prog });
+}
+
 async function apiPointsAll(body, res) {
   const a = authOf(body);
   if (!a) return sendJson(res, 401, { authFailed: true });
@@ -625,7 +685,8 @@ const API = {
   '/api/board/delete': apiBoardDelete,
   '/api/points/earn': apiPointsEarn,
   '/api/points/me': apiPointsMe,
-  '/api/points/all': apiPointsAll, '/api/avatar/set': apiAvatarSet, '/api/doll/grant': apiDollGrant, '/api/wings/grant': apiWingsGrant
+  '/api/points/all': apiPointsAll, '/api/avatar/set': apiAvatarSet, '/api/doll/grant': apiDollGrant, '/api/wings/grant': apiWingsGrant,
+  '/api/adv/grant': apiAdvGrant, '/api/adv/state': apiAdvState, '/api/adv/touch': apiAdvTouch
 };
 
 // ---------- HTTP ----------
