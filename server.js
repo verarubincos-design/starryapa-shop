@@ -220,7 +220,7 @@ async function pointsAll() {
     for (const row of r.rows) totals.set(row.login_id, row.pts);
   }
   const list = [];
-  for (const [key, a] of accounts) list.push({ name: a.displayName, loginId: a.loginId, points: totals.get(key) || 0 });
+  for (const [key, a] of accounts) list.push({ name: a.displayName, loginId: a.loginId, points: totals.get(key) || 0, doll: a.doll || null, wings: !!(a.wings || a.isHost), isHost: !!a.isHost });   // v5.32: 店主パネル用に解放状態も返す
   list.sort((a, b) => b.points - a.points);
   return list;
 }
