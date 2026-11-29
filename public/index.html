@@ -136,7 +136,7 @@
 <div id="authScreen" class="screen">
   <div class="card">
     <h1>StarryApa</h1>
-    <div class="sub">みんなで歩ける小さなお店（v5.35）</div>
+    <div class="sub">みんなで歩ける小さなお店（v5.36）</div>
     <div class="tabs">
       <button id="tabLogin" class="active">ログイン</button>
       <button id="tabRegister">新規登録</button>
@@ -1044,6 +1044,7 @@ const START = { x: -13.7, z: 0.6 };   // v3.7: 店の前の小道からスター
 const pos = { x: START.x, z: START.z };
 let yaw = 0, pitch = 0;
 let camOrbit = 0;   // v5.35: 三人称でドラッグした時だけカメラが自分の周りを回る量 (キャラの向き yaw とは別)。正面から自分の顔を見られる
+let camZoom = 1;    // v5.36: マウスホイールのズーム倍率 (三人称はカメラ距離、一人称は画角)
 function lookAtStart() {
   const dx = -4.2 - pos.x, dz = 0.6 - pos.z;   // 店の入口ドアを見る
   yaw = Math.atan2(-dx, -dz);
@@ -1643,6 +1644,13 @@ function setupTouchControls() {
   });
   cv.addEventListener('pointerup', () => { dragging = false; });
   cv.addEventListener('pointercancel', () => { dragging = false; });
+  // v5.36: マウスホイールでズーム (三人称: カメラが寄る/引く。一人称: 望遠のように画角が変わる)
+  cv.addEventListener('wheel', e => {
+    if (!inRoom) return;
+    e.preventDefault();
+    camZoom = Math.max(0.3, Math.min(3.2, camZoom * Math.exp(e.deltaY * 0.0012)));
+    if (!thirdPerson && camera) { camera.fov = Math.max(18, Math.min(100, 66 * camZoom)); camera.updateProjectionMatrix(); }
+  }, { passive: false });
   addEventListener('pointerup', () => { dragging = false; });
   // タッチ視点ドラッグ (スティック以外)
   let lookId = null, lx = 0, ly = 0;
@@ -1937,7 +1945,7 @@ function renderLoop() {
     // 三人称では視点演出 (跳ね・見下ろし) は付けない。人形の動き自体が見えるのが手応えになる
     myEmote = null;
     const flying = (flyBird >= 0 && !!fly) || wingMode;   // v5.14: 飛行中はカメラを広く・遠くする。v5.33: 翼の飛行も同じ
-    const D = flying ? 4.2 : 1.8;                                     // キャラからの距離
+    const D = (flying ? 4.2 : 1.8) * camZoom;                         // キャラからの距離 (v5.36: ホイールで倍率)
     const camYawT = yaw + camOrbit;   // v5.35: 三人称カメラの向き (ドラッグで自分の正面にも回れる)
     const fwdX = -Math.sin(camYawT), fwdZ = -Math.cos(camYawT); // カメラの前方ベクトル
     // 後ろ方向にどれだけ下がれるか: 歩行境界 (collide) の内側マージンまでの距離で決める。
@@ -2308,6 +2316,8 @@ $('btnMusic').onclick = () => { setMusic(!musicOn); $('menuPanel').classList.add
 function setView(third, save = true) {
   thirdPerson = third;
   camOrbit = 0;   // v5.35: 視点を切り替えたらカメラの回り込みをリセット
+  camZoom = 1;    // v5.36: ズームもリセット
+  if (camera) { camera.fov = 66; camera.updateProjectionMatrix(); }
   if (save) localStorage.setItem(VIEW_KEY, third ? 'third' : 'first');
   $('btnView').textContent = third ? '📷 視点：三人称' : '📷 視点：一人称';
   if (selfAvatar) selfAvatar.group.visible = third && inRoom;
