@@ -53,6 +53,9 @@
   #ptsBox { color: #ffd76a; font-weight: bold; font-size: 15px; padding: 2px 4px; }
   #boardRank .rankT { color: #ffd76a; font-weight: bold; }
   #allPtsBox { color: #fff; font-size: 13px; padding: 2px 4px; line-height: 1.6; max-height: 40vh; overflow-y: auto; }
+  .prow { border-bottom: 1px solid rgba(255,255,255,.25); padding: 4px 0; }
+  .gbtn { font-size: 12px; margin: 2px 4px 2px 0; padding: 3px 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,.5); background: rgba(255,255,255,.15); color: #fff; }
+  select.gbtn { background: rgba(0,0,0,.35); }
   #boardRank { color: #ffe9b8; font-size: 13px; line-height: 1.5; margin-bottom: 8px; }
   #ptsToast { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 40; background: rgba(146,102,16,0.95); color: #fff8e1; border: 1px solid #ffd76a; border-radius: 999px; padding: 8px 18px; font-size: 15px; font-weight: bold; box-shadow: 0 4px 18px rgba(0,0,0,0.4); }
   #helpCard { position: fixed; left: 50%; top: 12%; transform: translateX(-50%); z-index: 22; width: min(92vw, 400px); background: rgba(30,18,20,0.94); border: 1px solid rgba(255,217,160,0.5); border-radius: 14px; padding: 16px 18px; font-size: 13px; line-height: 1.8; }
@@ -136,7 +139,7 @@
 <div id="authScreen" class="screen">
   <div class="card">
     <h1>StarryApa</h1>
-    <div class="sub">みんなで歩ける小さなお店（v5.39）</div>
+    <div class="sub">みんなで歩ける小さなお店（v5.40）</div>
     <div class="tabs">
       <button id="tabLogin" class="active">ログイン</button>
       <button id="tabRegister">新規登録</button>
@@ -444,20 +447,61 @@ async function earnPoints(kind) {
     applyPoints(data.points, data.added || 0);
   } catch (e) {}
 }
+// v5.40: 店主はこのパネルから羽・人形の解放を自分でできる
+async function loadAllPts() {
+  const box = $('allPtsBox');
+  const { data } = await apiAuth('/api/points/all', {});
+  box.innerHTML = '';
+  const DOLLS = [['', '人形なし'], ['pokute', 'ポクテ人形'], ['hani', 'ハニ人形']];
+  for (const r of (data.list || [])) {
+    const row = document.createElement('div');
+    row.className = 'prow';
+    const head = document.createElement('div');
+    head.textContent = r.name + ' ★' + r.points + (r.wings ? ' 🪽' : '') + (r.doll ? ' 🎁' : '') + (r.isHost ? '（店主）' : '');
+    row.appendChild(head);
+    if (!r.isHost) {
+      const ctl = document.createElement('div');
+      const wb = document.createElement('button');
+      wb.className = 'gbtn';
+      wb.textContent = r.wings ? '羽を取り消す' : '🪽 羽を解放';
+      wb.onclick = async () => {
+        try {
+          await apiAuth('/api/wings/grant', { loginId: r.loginId, wings: !r.wings });
+          dollToast(r.name + 'さんの羽を' + (!r.wings ? '解放しました' : '取り消しました'));
+          loadAllPts();
+        } catch (e) { dollToast('失敗しました'); }
+      };
+      ctl.appendChild(wb);
+      const sel = document.createElement('select');
+      sel.className = 'gbtn';
+      for (const [v, label] of DOLLS) {
+        const o = document.createElement('option');
+        o.value = v; o.textContent = label;
+        if ((r.doll || '') === v) o.selected = true;
+        sel.appendChild(o);
+      }
+      ctl.appendChild(sel);
+      const db = document.createElement('button');
+      db.className = 'gbtn';
+      db.textContent = '人形を設定';
+      db.onclick = async () => {
+        try {
+          await apiAuth('/api/doll/grant', { loginId: r.loginId, doll: sel.value || null });
+          dollToast(r.name + 'さんの人形を設定しました');
+          loadAllPts();
+        } catch (e) { dollToast('失敗しました'); }
+      };
+      ctl.appendChild(db);
+      row.appendChild(ctl);
+    }
+    box.appendChild(row);
+  }
+  if (!box.children.length) box.textContent = 'まだ誰もいません';
+}
 $('btnAllPts').onclick = async () => {
   const box = $('allPtsBox');
   if (!box.classList.contains('hidden')) { box.classList.add('hidden'); return; }
-  try {
-    const { data } = await apiAuth('/api/points/all', {});
-    box.innerHTML = '';
-    for (const r of (data.list || [])) {
-      const d = document.createElement('div');
-      d.textContent = r.name + ' ★' + r.points;
-      box.appendChild(d);
-    }
-    if (!box.children.length) box.textContent = 'まだ誰もいません';
-    box.classList.remove('hidden');
-  } catch (e) {}
+  try { await loadAllPts(); box.classList.remove('hidden'); } catch (e) {}
 };
 
 // ---------------- オリジナル人形の切り替え (v5.29) ----------------
