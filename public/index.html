@@ -99,6 +99,7 @@
   #chuBtn { position: fixed; left: 50%; transform: translateX(12%); bottom: 170px; z-index: 17; background: rgba(178,84,120,0.94); color: #fff; border: 1px solid rgba(255,217,160,0.6); border-radius: 10px; padding: 10px 16px; font-size: 14px; font-weight: bold; }
   #gateBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(60,80,120,0.94); color: #fff; border: 1px solid rgba(160,200,255,0.65); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
   #mazeBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(96,84,58,0.94); color: #fff; border: 1px solid rgba(255,217,160,0.6); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
+  #hintBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 118px; z-index: 17; background: rgba(122,94,18,0.94); color: #fff; border: 1px solid rgba(255,230,160,0.7); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
   #treeBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(70,110,60,0.94); color: #fff; border: 1px solid rgba(255,217,160,0.6); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
   #stoneBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(150,110,30,0.94); color: #fff; border: 1px solid rgba(255,230,160,0.7); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
   #fishBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(30,110,130,0.94); color: #fff; border: 1px solid rgba(160,230,255,0.65); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
@@ -158,7 +159,7 @@
 <div id="authScreen" class="screen">
   <div class="card">
     <h1>StarryApa</h1>
-    <div class="sub">みんなで歩ける小さなお店（v5.49）</div>
+    <div class="sub">みんなで歩ける小さなお店（v5.54）</div>
     <div class="tabs">
       <button id="tabLogin" class="active">ログイン</button>
       <button id="tabRegister">新規登録</button>
@@ -262,6 +263,7 @@
 <button id="chuBtn" class="hidden">💗 ちゅー</button>
 <button id="gateBtn" class="hidden">🌀 ゲートに入る</button>
 <button id="mazeBtn" class="hidden">🌀 迷宮に入る</button>
+<button id="hintBtn" class="hidden">💡 ヒント</button>
 <button id="treeBtn" class="hidden">🌳 ツリーハウスに登る</button>
 <button id="stoneBtn" class="hidden">⭐ 星の石に触る</button>
 <button id="fishBtn" class="hidden">🎣 釣りをする</button>
@@ -1555,8 +1557,9 @@ const REGIONS = [
   // v5.21: 牧場とその前の原っぱ (芝生の東端から柵の中まで)
   [-4.02, 6.55, 9.6, 27.4],
   // v5.46: 牧場の南を回って東の原っぱ (冒険ゲート前) へ。東の柵は回り込むだけ
+  // v5.51: 東の原っぱを北へ伸ばして 〈StarryHouse〉の敷地とつなぐ (北側からもゲートへ行けるように)
   [-4.02, 14.5, 27.4, 31.5],
-  [6.55, 14.5, 12.0, 27.4],
+  [6.55, 14.5, -5.2, 27.4],
   [-4.02, 11.7, -24.7, -5.2],   // v5.22: 〈StarryHouse〉の敷地と小道
   // v3.18: 公園の向こうの横の道と酒屋・イクオハウスの敷地 (西の地面の範囲内)
   [-39.3, -29.9, -14.3, 30.3],
@@ -1658,7 +1661,7 @@ function groundHS(x, z) {
       if (lx >= 36 && lx <= 43 && lz >= -32 && lz <= -6) h = 0;   // 洞窟の中 (高原の下)
       else if (lx >= 24 && lx <= 56 && lz >= -44 && lz <= -6 && (selfStandY > 3.5 || wingMode)) h = 7;   // 滝の高原の上
       else if (lx >= -22.1 && lx <= -17.9 && lz >= 30.9 && lz <= 35.1 && (selfStandY > 2 || wingMode)) h = 4.15;   // ツリーハウスのデッキ (v5.48: 高原と同じく、飛行で来てもデッキの上に降りられるように)
-      else if (wingMode || selfStandY > 0.3) { const mh = w2MoundH(lx, lz); if (mh >= 0) h = mh; }   // v5.48: 遺跡の土饅頭の上 (飛行で降りる時と、降りて上に立っている時だけ。地上を歩く人は今まで通り高さ0で、入口にもそのまま入れる)
+      else if (wingMode || onMound) { const mh = w2MoundH(lx, lz); if (mh >= 0) h = mh; }   // v5.48/v5.54: 遺跡の土饅頭の上 (飛行で降りる時と、乗っている間だけ。地上を歩く人は今まで通り高さ0で、入口にもそのまま入れる)
     }
     if (h > selfStandY + 0.2) h = selfStandY + 0.2;
     if (h < selfStandY - 0.2) h = selfStandY - 0.2;
@@ -1775,9 +1778,42 @@ const GATE_TOWN = { x: 11, z: 18.5 };      // v5.46: 町側ゲート (牧場の�
 const GATE_W2 = { x: 548, z: 38 };       // v5.46: ワールド2側の帰りゲート (池の西の岸)
 const MAZE_DOOR = { x: 610, z: -28.2 };  // 遺跡の迷宮の入口 (表面)
 const MAZE_IN = { x: 609, z: -23 };      // 迷宮の中の入口マス
+const MAZE_OUT = { x: 610, z: -26.3 };   // v5.54: 迷宮の出口の着地点 (入口の石段 (南端 z=-26.7) の南の平らな草地。MAZE_DOOR から 1.9m なので「迷宮に入る」ボタンもすぐ出る)
 const TREE_BASE = { x: 580, z: 30 };     // ツリーハウスの木のふもと (湖の東の岸)
 const TREE_DECK = { x: 581.3, z: 34.3 }; // ツリーハウスのデッキ (小屋を避けた空きスペース)
 const STONES = { cave: { x: 638.5, z: -29 }, maze: { x: 623, z: -49 }, summit: { x: 570, z: -34.6 } };   // 星の石の場所 (v5.45: 迷宮の石は新しい迷路の最深部)
+// ---------------- v5.54: 迷宮のヒント (グリッドと最短路) ----------------
+// gen_maze.py のグリッドそのもの: 16x16 セル (1セル2m)、北西の角がワールド (594,-54)。
+// 各セルの壁を N=1,E=2,S=4,W=8 のビットで16進1文字にし、北の行から並べたもの。
+const MAZE_GRID = 'd397955555557bbb96ababb917b9544287844402eb86bbbea96b93ec1047a86b80146c17ec7baa96aec57be957d2806ba9157852b9786c1282c7d2b840543d6aa815782c7853ed3eae8156817eb8510787eebbec156ebeeba953c057ebb903ba82b8543b9402e846ec2c17c007aad297d52b813ac3e87803d546eee87ed47eee';
+const MAZE_STONE_CELL = [14, 2];   // 星の石のセル (入口セル (7,15) から 42 手)
+function mazeCellAt(x, z) {
+  const c = Math.floor((x - 594) / 2), r = Math.floor((z + 54) / 2);
+  return (c >= 0 && c < 16 && r >= 0 && r < 16) ? [c, r] : null;
+}
+function mazeHintPath(sc, sr) {   // BFS で (sc,sr) から星の石のセルまでの経路を返す (セルの配列)
+  const prev = new Map([[sc + ',' + sr, null]]);
+  const q = [[sc, sr]];
+  const DIRS = [[0, -1, 1], [1, 0, 2], [0, 1, 4], [-1, 0, 8]];   // dc, dr, その向きの壁ビット
+  while (q.length) {
+    const [c, r] = q.shift();
+    if (c === MAZE_STONE_CELL[0] && r === MAZE_STONE_CELL[1]) {
+      const path = [];
+      let cur = [c, r];
+      while (cur) { path.unshift(cur); cur = prev.get(cur[0] + ',' + cur[1]); }
+      return path;
+    }
+    const bits = parseInt(MAZE_GRID[r * 16 + c], 16);
+    for (const [dc, dr, bit] of DIRS) {
+      if (bits & bit) continue;
+      const nc = c + dc, nr = r + dr, k = nc + ',' + nr;
+      if (nc < 0 || nc >= 16 || nr < 0 || nr >= 16 || prev.has(k)) continue;
+      prev.set(k, [c, r]);
+      q.push([nc, nr]);
+    }
+  }
+  return null;
+}
 // ---------------- v5.45: 冒険ワールド本番 (試練・ボス・釣り・ミニオン・動物) ----------------
 const TRIAL_DOORS = [   // 洞窟の試練の扉 (ワールド座標の当たり判定)
   { box: [636, 641, -11.3, -10.7] },
@@ -1997,9 +2033,12 @@ const MAZE_BOXES = [ // v5.45: 迷宮の壁 (gen_maze.py の maze_data.json か�
 const W2_BOXES = [ // v5.42: 冒険ワールドの障害物 (固定分 + Blender 側で集めた木・岩・柱など。ワールド座標)
   [547.45,548.55,35.15,36.25],
   [547.45,548.55,39.75,40.85],
-  [555.5,578.5,30.5,45.5],
-  [560.0,574.0,27.5,30.5],
-  [560.0,574.0,45.5,48.5],
+  // v5.53: 湖の深水部は楕円に沿った階段状の5箱 (旧3箱は四隅と南北の砂浜に透明な壁を作っていた)。全箱とも水面の楕円内 (中心 (567,38) rx13/rz9) に収まる
+  [555.5,578.5,35.0,41.0],
+  [556.8,577.2,32.5,35.0],
+  [556.8,577.2,41.0,43.5],
+  [559.9,574.1,30.5,32.5],
+  [559.9,574.1,43.5,45.5],
   [568.9,571.1,-38.1,-36.7],
   [598.5,598.8,3.05,3.35],
   [601.2,601.5,3.05,3.35],
@@ -2025,7 +2064,7 @@ const W2_BOXES = [ // v5.42: 冒険ワールドの障害物 (固定分 + Blender
   [559.33,559.96,47.31,47.86],
   [570.72,571.79,48.08,49.01],
   [579.94,580.62,42.81,43.41],
-  [579.25,580.75,32.25,33.75],
+  [579.38,580.62,32.38,33.62],
   [547.51,548.49,33.61,34.59],
   [568.69,569.01,-31.66,-31.34],
   [570.99,571.31,-31.66,-31.34],
@@ -2166,9 +2205,24 @@ const W2_BOXES = [ // v5.42: 冒険ワールドの障害物 (固定分 + Blender
 const W2_BOXES_DECK = [ // v5.42: ツリーハウスのデッキの上だけ効く障害物 (小屋)
   [578.35,580.55,31.4,33.5]
 ];
-const W2_BOXES_MOUND = [ // v5.48: 遺跡の土饅頭の当たり判定。W2_BOXES から分離し、上に立っている時 (selfStandY>=0.3) と飛行中は効かせない (上に降りて、そのまま上を歩けるように)
+const W2_BOXES_MOUND = [ // v5.48: 遺跡の土饅頭の当たり判定。W2_BOXES から分離し、乗っている時 (onMound) と飛行中は効かせない (上に降りて、そのまま上を歩けるように)
   [604.0, 616.0, -41.0, -30.5]
 ];
+let onMound = false;   // v5.54: 遺跡の土饅頭の上に乗っている間 true
+function updateMoundLatch() {   // v5.54: 「乗っている」状態の保持。v5.48 の 0.3m 固定しきい値では、斜面の途中で床と箱の判定が同時に切り替わり、箱の内側にいるのに箱が効いて弾かれたり、二度と登れなくなったりした
+  if (pos.x <= 300) { onMound = false; return; }
+  const mhN = w2MoundH(pos.x - 600, pos.z);
+  if (mhN >= 0) {
+    if (wingMode) { if (selfStandY >= mhN - 0.9) onMound = true; }   // 飛行で表面に近づいたら乗ったことにする (着陸した瞬間から歩ける)
+    else if (onMound) { if (selfStandY < mhN - 0.9) onMound = false; }   // 表面から大きく離れたら外す
+    else if (selfStandY > 0.35 && selfStandY >= mhN - 0.25) onMound = true;   // 既に表面に立っている場合の取り直し
+  } else {
+    // ドームの外でも、当たり判定の箱の内側 (角の平地) にいる間は保持する。ここで外すと、箱の内側にいるのに箱が効いて弾かれてしまう
+    let inBox = false;
+    for (const b of W2_BOXES_MOUND) if (pos.x > b[0] - 0.3 && pos.x < b[1] + 0.3 && pos.z > b[2] - 0.3 && pos.z < b[3] + 0.3) inBox = true;
+    if (!inBox) onMound = false;
+  }
+}
 let advProg = { cave: false, maze: false, summit: false, cleared: false };   // 実際に効いている進み具合 (通常はサーバーと一致。リプレイ中は今回分だけのローカル記録)
 let advServerProg = { cave: false, maze: false, summit: false, cleared: false };   // v5.49: サーバーの記録そのもの (リプレイ中も上書きされない。ミニオンの進化判定はこちら)
 let replayMode = false;   // v5.49: 制覇済みの人が「ニューゲームで入る」を選んだ時だけ true。町に戻ると終わる
@@ -2535,10 +2589,23 @@ function makeMinion(evolved) {
   }
   return { group: g, wings, phase: Math.random() * 6.28, x: 0, y: -60, z: 0 };
 }
-function moveMinion(m, tx, ty, tz, dt, now) {
+const MINION_MIN_D = 0.6;   // v5.50: 星の子が本人にめり込まないための最小距離 (水平)
+function moveMinion(m, tx, ty, tz, dt, now, ox, oz, oyaw) {
+  // v5.50: 目標が本人に近すぎる時は本人の周り 0.6m の円周上に寄せる。止まっていると軌跡が本人位置そのものに収束して重なってしまうため
+  let dx = tx - ox, dz = tz - oz, dd = Math.hypot(dx, dz);
+  if (dd < MINION_MIN_D) {
+    if (dd > 0.001) { tx = ox + dx / dd * MINION_MIN_D; tz = oz + dz / dd * MINION_MIN_D; }
+    else { const s = Math.sin(oyaw), c = Math.cos(oyaw); tx = ox + (s - c) * 0.4243; tz = oz + (c + s) * 0.4243; }   // 目標が本人と同一点: 向きの左後ろを休止位置にする (0.6/√2=0.4243)
+  }
   const d = Math.hypot(tx - m.x, tz - m.z);
   if (d > 12) { m.x = tx; m.y = ty; m.z = tz; }   // テレポートについて行けない時は瞬間移動
   else { const k = Math.min(1, dt * 6); m.x += (tx - m.x) * k; m.y += (ty - m.y) * k; m.z += (tz - m.z) * k; }
+  // v5.50: 移動後の位置でも最小距離を保証する (角を曲がる時に内側へ入り込むのを防ぐ)
+  dx = m.x - ox; dz = m.z - oz; dd = Math.hypot(dx, dz);
+  if (dd < MINION_MIN_D) {
+    if (dd > 0.001) { m.x = ox + dx / dd * MINION_MIN_D; m.z = oz + dz / dd * MINION_MIN_D; }
+    else { const s = Math.sin(oyaw), c = Math.cos(oyaw); m.x = ox + (s - c) * 0.4243; m.z = oz + (c + s) * 0.4243; }
+  }
   m.group.position.set(m.x, m.y, m.z);
   m.group.rotation.y = Math.sin(now * 0.0011 + m.phase) * 0.4;
   for (const w of m.wings) w.mesh.rotation.z = w.sx * (-0.45 + Math.sin(now * 0.02 + m.phase) * 0.30);
@@ -2581,7 +2648,7 @@ function updateMinions(dt, now) {   // 0.7秒前の自分の軌跡をたどら�
     if (!last2 || Math.hypot(pos.x - last2.x, pos.z - last2.z) > 0.05 || now - last2.t > 120) selfTrail.push({ x: pos.x, y: gy, z: pos.z, t: now });
     while (selfTrail.length > 2 && now - selfTrail[0].t > 700) selfTrail.shift();
     const tgt = selfTrail[0] || { x: pos.x, y: gy, z: pos.z };
-    moveMinion(selfMinion, tgt.x, tgt.y + 0.55 + Math.sin(now * 0.003 + selfMinion.phase) * 0.06, tgt.z, dt, now);
+    moveMinion(selfMinion, tgt.x, tgt.y + 0.55 + Math.sin(now * 0.003 + selfMinion.phase) * 0.06, tgt.z, dt, now, pos.x, pos.z, yaw);
   }
   for (const [id, r] of remotes) {
     if (!r.minion) continue;
@@ -2592,7 +2659,7 @@ function updateMinions(dt, now) {   // 0.7秒前の自分の軌跡をたどら�
     if (!last2 || Math.hypot(r.cur.x - last2.x, r.cur.z - last2.z) > 0.05 || now - last2.t > 120) r.trail.push({ x: r.cur.x, y: r.lastY || 0, z: r.cur.z, t: now });
     while (r.trail.length > 2 && now - r.trail[0].t > 700) r.trail.shift();
     const tgt = r.trail[0] || { x: r.cur.x, y: r.lastY || 0, z: r.cur.z };
-    moveMinion(r.minion, tgt.x, tgt.y + 0.55 + Math.sin(now * 0.003 + r.minion.phase) * 0.06, tgt.z, dt, now);
+    moveMinion(r.minion, tgt.x, tgt.y + 0.55 + Math.sin(now * 0.003 + r.minion.phase) * 0.06, tgt.z, dt, now, r.cur.x, r.cur.z, r.cur.yaw);
   }
 }
 
@@ -2945,7 +3012,7 @@ function renderLoop() {
       if (inHouse(nx, nz)) [nx, nz] = collideF(nx, nz, selfStandY > 1.2 ? HOUSE_BOXES2F : HOUSE_BOXES1F);   // v5.22: StarryHouseの家具は階ごとに
       if (nx > 300) {   // v5.42: 冒険ワールドの障害物 (迷宮の中とデッキの上は専用リスト)
         if (selfStandY < -5) [nx, nz] = collideF(nx, nz, MAZE_BOXES);
-        else { [nx, nz] = collideF(nx, nz, W2_BOXES); if (!wingMode && selfStandY < 0.3) [nx, nz] = collideF(nx, nz, W2_BOXES_MOUND); if (selfStandY > 2) [nx, nz] = collideF(nx, nz, W2_BOXES_DECK); if (selfStandY > -1 && selfStandY < 3.5) [nx, nz] = collideTrialDoors(nx, nz); }   // v5.45: 洞窟の試練の扉。v5.48: 土饅頭の箱は上にいる時と飛行中は外す
+        else { [nx, nz] = collideF(nx, nz, W2_BOXES); if (!wingMode && !onMound) [nx, nz] = collideF(nx, nz, W2_BOXES_MOUND); if (selfStandY > 2) [nx, nz] = collideF(nx, nz, W2_BOXES_DECK); if (selfStandY > -1 && selfStandY < 3.5) [nx, nz] = collideTrialDoors(nx, nz); }   // v5.45: 洞窟の試練の扉。v5.54: 土饅頭の箱は乗っている時と飛行中は外す
       }
       pos.x = nx; pos.z = nz;
     }
@@ -3025,7 +3092,7 @@ function renderLoop() {
     const inWest = pos.x > -55.6 && pos.x < -39.3 && pos.z > -38.5 && pos.z < -12.5;  // v5.14: シロノハウスの敷地 (外)。範囲が無いと真上視点に化けた。v5.15: 貸家の分まで北へ。v5.26: Apa３の分まで西へ
     const inBird = pos.x > -50.6 && pos.x < -39.3 && pos.z > 12.5 && pos.z < 28.6;  // v5.14: 怪鳥飼育場と山側の通路
     const inRanch = pos.x > -4.2 && pos.x < 6.7 && pos.z > 9.4 && pos.z < 27.6;  // v5.21: 牧場の中と前
-    const inEast = (pos.x > 6.7 && pos.x < 14.5 && pos.z > 9.4 && pos.z < 31.5) || (pos.x > -4.2 && pos.x < 14.5 && pos.z >= 27.4 && pos.z < 31.5);  // v5.46: 牧場の東の原っぱと南の回り道
+    const inEast = (pos.x > 6.7 && pos.x < 14.5 && pos.z > -5.2 && pos.z < 31.5) || (pos.x > -4.2 && pos.x < 14.5 && pos.z >= 27.4 && pos.z < 31.5);  // v5.46: 牧場の東の原っぱと南の回り道。v5.51: 北は StarryHouse 敷地際 (z=-5.2) まで
     const inHou = inHouse(pos.x, pos.z);  // v5.22: 〈StarryHouse〉の中
     const inHouseArea = pos.x > -5.6 && pos.x < 11.7 && pos.z > -24.7 && pos.z < -5.0;  // v5.22: StarryHouseの敷地と小道
     const westMinX = (pos.z > -14.5 && pos.z < 30.5) ? -39.6 : -30.4;  // v3.18: 横の道の緯度では地面の西端まで
@@ -3036,6 +3103,7 @@ function renderLoop() {
     const camMinZ = inPlay ? -31.5 : (inCha ? -14.7 : (inYu ? 20.1 : (inSir ? -26.2 : (inSch ? -29.0 : (inMia ? -26.6 : (inPoku ? 9.9 : (inReina ? 33.8 : (inIkuo ? 14.85 : (inUme ? 8.9 : (onMtn ? -13.8 : (pos.x < -3.85 ? -31.6 : -3.3)))))))))));
     const camMaxZ = inPlay ? -14.1 : (inCha ? -8.3 : (inYu ? 26.9 : (inSir ? -19.8 : (inSch ? -18.0 : (inMia ? -20.4 : (inPoku ? 13.1 : (inReina ? 37.3 : (inIkuo ? 19.55 : (inUme ? 12.9 : (onMtn ? 13.8 : (pos.x < -3.85 ? 39.6 : 3.15)))))))))));
     const ghS = groundHS(pos.x, pos.z); selfStandY = ghS;   // v5.9: 学校の階・階段に対応
+    updateMoundLatch();   // v5.54: 土饅頭に乗っているかの保持
     const myY = ghS + rideY;  // v3.19: 自分の足元の高さ (山の上ではカメラも一緒に上がる)。v4.6: 乗車中はデッキ分も
     // v5.14: 新しい西エリアと飛行中は、上の表より広い範囲で上書きする (範囲外だと tMax が負になって真上視点に化ける)
     let camMinX2 = camMinX, camMaxX2 = camMaxX, camMinZ2 = camMinZ, camMaxZ2 = camMaxZ;
@@ -3044,7 +3112,7 @@ function renderLoop() {
     else if (inWest) { camMinX2 = -55.9; camMaxX2 = -39.0; camMinZ2 = -38.8; camMaxZ2 = -12.2; }
     else if (inBird) { camMinX2 = -50.9; camMaxX2 = -39.0; camMinZ2 = 12.2; camMaxZ2 = 28.9; }
     else if (inRanch) { camMinX2 = -4.8; camMaxX2 = 7.8; camMinZ2 = 8.4; camMaxZ2 = 28.6; }
-    else if (inEast) { camMinX2 = -4.8; camMaxX2 = 15.5; camMinZ2 = 8.4; camMaxZ2 = 32.5; }   // v5.46: 牧場の東 (範囲が無いと真上視点に化ける)
+    else if (inEast) { camMinX2 = -4.8; camMaxX2 = 15.5; camMinZ2 = -5.6; camMaxZ2 = 32.5; }   // v5.46: 牧場の東 (範囲が無いと真上視点に化ける)。v5.51: 北端は原っぱの北際まで
     else if (inHou) { camMinX2 = 0.3; camMaxX2 = 11.7; camMinZ2 = -24.7; camMaxZ2 = -13.3; }
     else if (inHouseArea) { camMinX2 = -5.8; camMaxX2 = 12.2; camMinZ2 = -25.2; camMaxZ2 = -4.6; }
     if (flying) { camMinX2 = -75; camMaxX2 = 15; camMinZ2 = -50; camMaxZ2 = 50; }
@@ -3109,7 +3177,7 @@ function renderLoop() {
     // v5.47: 冒険ワールドの地上では、カメラ位置の地表+0.6mより下にカメラが潜らないよう持ち上げる。
     // 山の斜面は当たり判定の箱ではなく高さマップ (W2_MT_H) なので従来の後退制限では防げず、
     // 下山中や転落中にカメラが斜面の中に入って前が見えなくなっていた。地下 (迷宮, selfStandY<-5) は対象外
-    if (pos.x > 300 && selfStandY > -5) { let gy = groundH(cx, cz); if (selfStandY > 0.3) { const mh = w2MoundH(cx - 600, cz); if (mh > gy) gy = mh; } if (cy < gy + 0.6) cy = gy + 0.6; }   // v5.48: 土饅頭の上にいる時はドームの上面でもカメラを判定する
+    if (pos.x > 300 && selfStandY > -5) { let gy = groundH(cx, cz); if (onMound || selfStandY > 0.3) { const mh = w2MoundH(cx - 600, cz); if (mh > gy) gy = mh; } if (cy < gy + 0.6) cy = gy + 0.6; }   // v5.48: 土饅頭の上にいる時はドームの上面でもカメラを判定する
     camera.position.set(cx, cy, cz);
     // キャラの少し上・少し前を見る
     camera.lookAt(pos.x + fwdX * 0.4, myY + 0.95 + pitch * 0.5, pos.z + fwdZ * 0.4);
@@ -3180,7 +3248,7 @@ function renderLoop() {
     }
   }
   updateMinions(dt, now);   // v5.45: 相棒ミニオンの追従
-  if (world2Loaded) { updateTrialDoors(dt); updateAnimals(dt, now); updateFishShadows(now); updateBossVisual(now); }   // v5.45
+  if (world2Loaded) { updateTrialDoors(dt); updateAnimals(dt, now); updateFishShadows(now); updateBossVisual(now); tickMazeHint(now); }   // v5.45 (v5.54: 迷宮ヒントの星も)
   // v5.13: 怪鳥のアニメーション (止まり木で待つ / 自分が飛行 / 他の人が飛行)
   for (let bi = 0; bi < 3; bi++) {
     const B = birdG[bi];
@@ -3694,7 +3762,7 @@ $('boardInput').addEventListener('keydown', e => {
   else if (e.key === 'Escape') $('boardInput').blur();
 });
 setInterval(() => {
-  if (!inRoom) { $('boardBtn').classList.add('hidden'); $('fwBtn').classList.add('hidden'); $('craneBtn').classList.add('hidden'); $('rideBtn').classList.add('hidden'); $('balBtn').classList.add('hidden'); $('bathBtn').classList.add('hidden'); $('birdBtn').classList.add('hidden'); $('flyPad').classList.add('hidden'); $('wingBtn').classList.add('hidden'); $('wingPad').classList.add('hidden'); $('milkBtn').classList.add('hidden'); $('mofuBtn').classList.add('hidden'); $('hugBtn').classList.add('hidden'); $('chuBtn').classList.add('hidden'); $('gateBtn').classList.add('hidden'); $('mazeBtn').classList.add('hidden'); $('treeBtn').classList.add('hidden'); $('stoneBtn').classList.add('hidden'); $('fishBtn').classList.add('hidden'); $('fishEatBtn').classList.add('hidden'); return; }
+  if (!inRoom) { $('boardBtn').classList.add('hidden'); $('fwBtn').classList.add('hidden'); $('craneBtn').classList.add('hidden'); $('rideBtn').classList.add('hidden'); $('balBtn').classList.add('hidden'); $('bathBtn').classList.add('hidden'); $('birdBtn').classList.add('hidden'); $('flyPad').classList.add('hidden'); $('wingBtn').classList.add('hidden'); $('wingPad').classList.add('hidden'); $('milkBtn').classList.add('hidden'); $('mofuBtn').classList.add('hidden'); $('hugBtn').classList.add('hidden'); $('chuBtn').classList.add('hidden'); $('gateBtn').classList.add('hidden'); $('mazeBtn').classList.add('hidden'); $('hintBtn').classList.add('hidden'); $('treeBtn').classList.add('hidden'); $('stoneBtn').classList.add('hidden'); $('fishBtn').classList.add('hidden'); $('fishEatBtn').classList.add('hidden'); return; }
   const d = Math.hypot(pos.x - BOARD_POS.x, pos.z - BOARD_POS.z);
   $('boardBtn').classList.toggle('hidden', d > 2.6 || flyBird >= 0 || wingMode);   // v5.38: 翼で飛行中は出さない (翼パッドとかぶる)
   const df = Math.hypot(pos.x - FW_POS.x, pos.z - FW_POS.z);
@@ -3753,7 +3821,7 @@ setInterval(() => {
   if (!inW2()) {
     gb.textContent = '🌀 ゲートに入る';
     gb.classList.toggle('hidden', Math.hypot(pos.x - GATE_TOWN.x, pos.z - GATE_TOWN.z) > 3.2 || wingMode || flyBird >= 0 || ride || balloonRide || bathing || craneOpen);
-    $('mazeBtn').classList.add('hidden'); $('treeBtn').classList.add('hidden'); $('stoneBtn').classList.add('hidden'); $('fishBtn').classList.add('hidden'); $('fishEatBtn').classList.add('hidden');
+    $('mazeBtn').classList.add('hidden'); $('hintBtn').classList.add('hidden'); $('treeBtn').classList.add('hidden'); $('stoneBtn').classList.add('hidden'); $('fishBtn').classList.add('hidden'); $('fishEatBtn').classList.add('hidden');
     if (quizOpen) closeQuiz(); if (fishState) fishState = null;   // v5.45: 町にいる間は試練と釣りを畳む
   } else {
     gb.textContent = '🌀 町へもどる';
@@ -3761,6 +3829,9 @@ setInterval(() => {
     const mb = $('mazeBtn');
     mb.textContent = inMaze() ? '🌀 迷宮から出る' : '🌀 迷宮に入る';
     mb.classList.toggle('hidden', !(inMaze() || (Math.hypot(pos.x - MAZE_DOOR.x, pos.z - MAZE_DOOR.z) < 2.6 && selfStandY > -5)) || wingMode || bossFight || quizOpen);
+    // v5.54: ヒントボタンは迷宮の中だけ (常設ボタンは増やさない)
+    $('hintBtn').classList.toggle('hidden', !inMaze() || wingMode || bossFight || quizOpen);
+    if (!inMaze()) clearMazeHint();
     const tb = $('treeBtn');
     const onDeck = selfStandY > 2 && pos.x > 577 && pos.x < 583 && pos.z > 30 && pos.z < 36;
     tb.textContent = onDeck ? '🌳 降りる' : '🌳 ツリーハウスに登る';
@@ -3785,7 +3856,9 @@ setInterval(() => {
     // v5.45: 洞窟の試練と釣りのタイミング・ボタン
     advTrialTick();
     advFishTick();
-    const nearFish = Math.hypot(pos.x - FISH_SPOT.x, pos.z - FISH_SPOT.z) < 3.2;
+    // v5.52: 釣りエリアは東岸スポット近辺に加え、湖の楕円内 (両岸・砂浜・浅瀬) ならどこでも
+    const nearFish = Math.hypot(pos.x - FISH_SPOT.x, pos.z - FISH_SPOT.z) < 3.2
+      || (((pos.x - 567) / 13) ** 2 + ((pos.z - 38) / 9) ** 2) < 1.30 ** 2;
     $('fishBtn').classList.toggle('hidden', !nearFish || wingMode || bossFight || quizOpen || flyBird >= 0);
     const stock = advFish.fishNormal + advFish.fishRare;
     const eb = $('fishEatBtn');
@@ -3940,9 +4013,46 @@ $('gateBtn').onclick = async () => {
   }
 };
 $('mazeBtn').onclick = () => {
-  if (inMaze()) teleport(MAZE_DOOR.x, MAZE_DOOR.z, 0);
+  if (inMaze()) { clearMazeHint(); teleport(MAZE_OUT.x, MAZE_OUT.z, 0); }   // v5.54: 出口は石段の下の草地 (入口の石段の上に立つ問題の修正)
   else teleport(MAZE_IN.x, MAZE_IN.z, -11);
 };
+// ---------------- v5.54: 迷宮のヒント (星の光で正解ルートを数秒だけ示す) ----------------
+let hintMotes = null, hintMat = null, hintUntil = 0;
+function clearMazeHint() {
+  if (hintMotes) { scene.remove(hintMotes); hintMotes = null; hintMat = null; }
+  hintUntil = 0;
+}
+function showMazeHint() {
+  const cell = mazeCellAt(pos.x, pos.z);
+  if (!cell) return;
+  const path = mazeHintPath(cell[0], cell[1]);
+  if (!path) return;
+  clearMazeHint();
+  hintMotes = new THREE.Group();
+  const geo = minionStarGeo(0.13, 0.062);   // 星の子の星と同じ形
+  hintMat = new THREE.MeshStandardMaterial({ color: 0xffd75e, emissive: 0xffb52e, emissiveIntensity: 0.9, roughness: 0.4, transparent: true });
+  for (const [c, r] of path) {
+    const m = new THREE.Mesh(geo, hintMat);
+    m.position.set(594 + c * 2 + 1, -10.55, -54 + r * 2 + 1);   // 迷宮の床 (-11) の 0.45m 上
+    hintMotes.add(m);
+  }
+  scene.add(hintMotes);
+  hintUntil = performance.now() + 6000;   // 約6秒で消える
+}
+function tickMazeHint(now) {
+  if (!hintMotes) return;
+  if (!inMaze()) { clearMazeHint(); return; }
+  const left = hintUntil - now;
+  if (left <= 0) { clearMazeHint(); return; }
+  hintMat.opacity = Math.min(1, left / 1000);   // 最後の1秒でふっと消える
+  let i = 0;
+  for (const m of hintMotes.children) {
+    m.rotation.y = now * 0.002 + i * 0.7;
+    m.position.y = -10.55 + Math.sin(now * 0.003 + i * 1.1) * 0.07;
+    i++;
+  }
+}
+$('hintBtn').onclick = () => { showMazeHint(); };
 $('treeBtn').onclick = () => {
   if (selfStandY > 2) teleport(TREE_BASE.x, TREE_BASE.z, 0);
   else teleport(TREE_DECK.x, TREE_DECK.z, 4.15);
