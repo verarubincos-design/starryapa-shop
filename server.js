@@ -1,4 +1,6 @@
 // StarryApa みんなで歩けるお店 (Render用スタンドアロン版) v5.16
+// v5.35: 冒険制覇ボーナス。cleared が false→true に変わった瞬間に一度だけ +100pt (kind: adv_clear)。制覇を完成させたエンドポイントのレスポンスに advAward: 100 を載せる (クライアントが ★ +100pt のトーストを出す)。リプレイ制覇は /api/adv/replay-clear で +20pt (kind: adv_replay、日次上限なし。呼べるのは制覇済みの人だけ)。
+// v5.34: 冒険ワールド本番 (山頂ボス戦の記録 /api/adv/boss (倒した難易度モード名も保存)、湖の釣りの在庫とボス戦バフ /api/adv/fish、制覇フラグ advCleared を /api/players と /api/me で配る (進化ミニオン表示用))。進み具合は adv_progress に mode / fish_normal / fish_rare / buff の列を追加して保存。
 // v5.33: 1500ptの冒険ワールド (アカウントに adv を保存。店主は最初から解放。/api/adv/grant で店主が解放。冒険の進み具合は adv_progress に保存し、/api/adv/touch と /api/adv/state で読み書きする)。ワールド本体はクライアント/GLB側。
 // v5.30: 1000ptの翼 (アカウントに wings を保存。店主は最初から解放。/api/wings/grant で店主が解放し、/api/me と /api/players で全員に配る)。飛行の高さは従来の ry 中継に載せるので追加の同期はなし。
 // v5.16: ポイント制 (ログイン/花火/クレーン/気球/怪鳥/メリーゴーラウンド/掲示板/入浴で加算、Neon保存、ランキングと店主一覧)。
@@ -52,6 +54,7 @@ if (DATABASE_URL) {
 let boardMem = [];      // フォールバック時の掲示板 (メモリ内)
 let nextBoardId = 1;
 const advMem = new Map();   // v5.33: 冒険の進み具合キャッシュ loginId -> {cave, maze, summit, cleared} (DB時は起動時に読み込み、touch で書き戻す)
+function advDefault() { return { cave: false, maze: false, summit: false, cleared: false, mode: null, fishNormal: 0, fishRare: 0, buff: 0 }; }   // v5.34: mode=倒したボスの難易度名 / fish=釣った魚の在庫 / buff=食べて待機中のボス戦バフ倍率
 
 async function storeInit() {
   if (!pool) { loadData(); return; }
@@ -95,6 +98,10 @@ async function storeInit() {
       summit BOOLEAN NOT NULL DEFAULT FALSE,
       cleared BOOLEAN NOT NULL DEFAULT FALSE
     )`); // v5.33: 冒険の進み具合 (星の石3つ)
+    await pool.query('ALTER TABLE adv_progress ADD COLUMN IF NOT EXISTS mode TEXT'); // v5.34: 倒したボスの難易度名
+    await pool.query('ALTER TABLE adv_progress ADD COLUMN IF NOT EXISTS fish_normal INTEGER NOT NULL DEFAULT 0'); // v5.34: 釣った魚 (通常)
+    await pool.query('ALTER TABLE adv_progress ADD COLUMN IF NOT EXISTS fish_rare INTEGER NOT NULL DEFAULT 0'); // v5.34: 釣った魚 (レア: 星の魚)
+    await pool.query('ALTER TABLE adv_progress ADD COLUMN IF NOT EXISTS buff DOUBLE PRECISION NOT NULL DEFAULT 0'); // v5.34: 待機中のボス戦バフ倍率 (0=なし)
     const r = await pool.query('SELECT * FROM accounts');
     for (const row of r.rows) {
       accounts.set(row.login_id, {
@@ -106,7 +113,7 @@ async function storeInit() {
     }
     const pr = await pool.query('SELECT * FROM adv_progress');
     for (const row of pr.rows) {
-      advMem.set(row.login_id, { cave: !!row.cave, maze: !!row.maze, summit: !!row.summit, cleared: !!row.cleared });
+      advMem.set(row.login_id, { cave: !!row.cave, maze: !!row.maze, summit: !!row.summit, cleared: !!row.cleared, mode: row.mode || null, fishNormal: row.fish_normal || 0, fishRare: row.fish_rare || 0, buff: row.buff || 0 });
     }
     console.log('DB接続OK: アカウント ' + r.rows.length + ' 件を読み込みました');
   } catch (e) {
@@ -173,7 +180,9 @@ const POINT_RULES = {
   carousel:  { pts: 3,  cap: 10 },
   board:     { pts: 3,  cap: 5 },
   bath:      { pts: 2,  cap: 3 },
-  milk:      { pts: 3,  cap: 5 }
+  milk:      { pts: 3,  cap: 5 },
+  adv_clear: { pts: 100, cap: 1 },   // v5.35: 冒険制覇ボーナス。呼ばれるのは cleared の false→true 遷移時だけなので一生に1回。cap は二重付与への保険
+  adv_replay: { pts: 20, cap: Infinity }   // v5.35: リプレイ制覇ボーナス。日次上限なし (リプレイ自体が解放者限定なのでインフレの心配なし)
 };
 const pointsMem = new Map();   // フォールバック用: loginId -> pts
 const dailyMem = new Map();    // フォールバック用: loginId|day|kind -> cnt
@@ -310,7 +319,7 @@ function hashPw(pw, salt) {
   return crypto.pbkdf2Sync(pw, salt, 100000, 32, 'sha256').toString('hex');
 }
 function publicAccount(a) {
-  return { loginId: a.loginId, displayName: a.displayName, avatarType: a.avatarType, avatarColor: a.avatarColor, isHost: a.isHost, doll: a.doll || null, wings: !!(a.wings || a.isHost), adv: !!(a.adv || a.isHost) };   // v5.30: 店主は最初から翼あり / v5.33: 冒険も店主は最初から解放
+  return { loginId: a.loginId, displayName: a.displayName, avatarType: a.avatarType, avatarColor: a.avatarColor, isHost: a.isHost, doll: a.doll || null, wings: !!(a.wings || a.isHost), adv: !!(a.adv || a.isHost), advCleared: advProgressOf(a.loginId.toLowerCase()).cleared };   // v5.30: 店主は最初から翼あり / v5.33: 冒険も店主は最初から解放 / v5.34: 制覇フラグ (進化ミニオン用)
 }
 function authOf(body) {
   if (!body || !body.token) return null;
@@ -413,7 +422,7 @@ function apiPlayers(body, res) {
     if (!acc) continue;
     list.push({
       id: key, name: acc.displayName, avatarType: acc.avatarType, avatarColor: acc.avatarColor,
-      isHost: acc.isHost, wings: !!(acc.wings || acc.isHost), adv: !!(acc.adv || acc.isHost), x: p.x, z: p.z, yaw: p.yaw, ry: p.ry || 0,
+      isHost: acc.isHost, wings: !!(acc.wings || acc.isHost), adv: !!(acc.adv || acc.isHost), advCleared: advProgressOf(key).cleared, x: p.x, z: p.z, yaw: p.yaw, ry: p.ry || 0,
       joinedAt: p.joinedAt, emote: p.emote, emoteAt: p.emoteAt
     });
   }
@@ -628,8 +637,34 @@ async function apiAdvGrant(body, res) {
 }
 
 // v5.33: 冒険の進み具合 (星の石: cave=洞窟 / maze=遺跡の迷路 / summit=山頂)。3つ揃うと cleared
+// v5.34: mode (ボスの難易度名) / fishNormal・fishRare (釣った魚の在庫) / buff (待機中のバフ倍率) も同じ行に保存
 function advProgressOf(key) {
-  return advMem.get(key) || { cave: false, maze: false, summit: false, cleared: false };
+  return advMem.get(key) || advDefault();
+}
+
+async function saveAdvProg(key, prog) {
+  advMem.set(key, prog);
+  if (pool) {
+    try {
+      await pool.query(
+        `INSERT INTO adv_progress (login_id, cave, maze, summit, cleared, mode, fish_normal, fish_rare, buff)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         ON CONFLICT (login_id) DO UPDATE SET cave = $2, maze = $3, summit = $4, cleared = $5, mode = $6, fish_normal = $7, fish_rare = $8, buff = $9`,
+        [key, prog.cave, prog.maze, prog.summit, prog.cleared, prog.mode || null, prog.fishNormal | 0, prog.fishRare | 0, prog.buff || 0]);
+    } catch (e) { console.error('冒険進捗のDB保存に失敗:', e.message); }
+  }
+}
+
+// v5.35: 進捗保存の共通処理。cleared が false→true に遷移した時だけ制覇ボーナス +100pt を
+// 付与し、付与量を返す (遷移でない / 付与されなかった場合は 0)。cleared は true から
+// false に戻る経路が無いので、付与は各プレイヤー一生に1回だけ起きる。
+async function saveAdvProgAward(key, prog, wasCleared) {
+  await saveAdvProg(key, prog);
+  if (!wasCleared && prog.cleared) {
+    const r = await awardPoints(key, 'adv_clear');
+    return r.added || 0;
+  }
+  return 0;
 }
 
 async function apiAdvState(body, res) {
@@ -645,18 +680,76 @@ async function apiAdvTouch(body, res) {
   if (!['cave', 'maze', 'summit'].includes(stone)) return sendJson(res, 400, { error: '不明な石です' });
   const key = a.loginId.toLowerCase();
   const prog = { ...advProgressOf(key) };
+  const wasCleared = !!prog.cleared;
   prog[stone] = true;
   prog.cleared = !!(prog.cave && prog.maze && prog.summit);
-  advMem.set(key, prog);
-  if (pool) {
-    try {
-      await pool.query(
-        `INSERT INTO adv_progress (login_id, cave, maze, summit, cleared) VALUES ($1, $2, $3, $4, $5)
-         ON CONFLICT (login_id) DO UPDATE SET cave = $2, maze = $3, summit = $4, cleared = $5`,
-        [key, prog.cave, prog.maze, prog.summit, prog.cleared]);
-    } catch (e) { console.error('冒険進捗のDB保存に失敗:', e.message); }
+  const advAward = await saveAdvProgAward(key, prog, wasCleared);
+  const resp = { ok: true, progress: prog };
+  if (advAward > 0) resp.advAward = advAward;   // v5.35: 制覇した瞬間の応答にだけ載る
+  return sendJson(res, 200, resp);
+}
+
+// v5.34: 山頂ボス戦の勝利記録。難易度モード名も一緒に残す (制覇扱いは他の石と同じ)
+const BOSS_MODES = { geki: 'ゲキムズ', chou: '超ムズ', maji: 'マジムズ' };
+async function apiAdvBoss(body, res) {
+  const a = authOf(body);
+  if (!a) return sendJson(res, 401, { authFailed: true });
+  const label = BOSS_MODES[String(body.mode || '')];
+  if (!label) return sendJson(res, 400, { error: '不明な難易度です' });
+  const key = a.loginId.toLowerCase();
+  const prog = { ...advProgressOf(key) };
+  const wasCleared = !!prog.cleared;
+  prog.summit = true;
+  prog.mode = label;
+  prog.cleared = !!(prog.cave && prog.maze && prog.summit);
+  const advAward = await saveAdvProgAward(key, prog, wasCleared);
+  const resp = { ok: true, progress: prog };
+  if (advAward > 0) resp.advAward = advAward;   // v5.35: 制覇した瞬間の応答にだけ載る
+  return sendJson(res, 200, resp);
+}
+
+// v5.35: リプレイ (ニューゲーム) 制覇のごほうび +20pt。本編の制覇記録がある人だけが対象で、
+// 未制覇の人が呼んでも何も起きない。クライアントはリプレイ訪問1回につき1回だけ呼ぶ想定で、
+// 呼ばれるたびに +20pt (日次上限なし)。
+async function apiAdvReplayClear(body, res) {
+  const a = authOf(body);
+  if (!a) return sendJson(res, 401, { authFailed: true });
+  const key = a.loginId.toLowerCase();
+  if (!advProgressOf(key).cleared) return sendJson(res, 400, { error: 'まだ制覇していません' });
+  const r = await awardPoints(key, 'adv_replay');
+  const resp = { ok: true, progress: advProgressOf(key) };
+  if (r.added > 0) resp.advAward = r.added;
+  return sendJson(res, 200, resp);
+}
+
+// v5.34: 湖の釣り。catch=魚を1匹得る (rare=true は星の魚)。eat=一番いい魚を食べて
+// ボス戦バフを待機させる (レア ×2.5 / 通常 ×1.5)。consume=ボス戦開始時にバフを使う。
+async function apiAdvFish(body, res) {
+  const a = authOf(body);
+  if (!a) return sendJson(res, 401, { authFailed: true });
+  const key = a.loginId.toLowerCase();
+  const prog = { ...advProgressOf(key) };
+  const action = String(body.action || '');
+  if (action === 'catch') {
+    if (body.rare) prog.fishRare = (prog.fishRare | 0) + 1;
+    else prog.fishNormal = (prog.fishNormal | 0) + 1;
+    await saveAdvProg(key, prog);
+    return sendJson(res, 200, { ok: true, progress: prog });
   }
-  return sendJson(res, 200, { ok: true, progress: prog });
+  if (action === 'eat') {
+    if ((prog.fishRare | 0) > 0) { prog.fishRare--; prog.buff = 2.5; }
+    else if ((prog.fishNormal | 0) > 0) { prog.fishNormal--; prog.buff = 1.5; }
+    else return sendJson(res, 400, { error: '魚を持っていない' });
+    await saveAdvProg(key, prog);
+    return sendJson(res, 200, { ok: true, progress: prog });
+  }
+  if (action === 'consume') {
+    const buff = prog.buff || 0;
+    prog.buff = 0;
+    await saveAdvProg(key, prog);
+    return sendJson(res, 200, { ok: true, buff, progress: prog });
+  }
+  return sendJson(res, 400, { error: '不明な操作です' });
 }
 
 async function apiPointsAll(body, res) {
@@ -686,7 +779,8 @@ const API = {
   '/api/points/earn': apiPointsEarn,
   '/api/points/me': apiPointsMe,
   '/api/points/all': apiPointsAll, '/api/avatar/set': apiAvatarSet, '/api/doll/grant': apiDollGrant, '/api/wings/grant': apiWingsGrant,
-  '/api/adv/grant': apiAdvGrant, '/api/adv/state': apiAdvState, '/api/adv/touch': apiAdvTouch
+  '/api/adv/grant': apiAdvGrant, '/api/adv/state': apiAdvState, '/api/adv/touch': apiAdvTouch, '/api/adv/boss': apiAdvBoss, '/api/adv/fish': apiAdvFish,
+  '/api/adv/replay-clear': apiAdvReplayClear
 };
 
 // ---------- HTTP ----------
