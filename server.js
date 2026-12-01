@@ -1,4 +1,6 @@
 // StarryApa みんなで歩けるお店 (Render用スタンドアロン版) v5.16
+// v5.37: バフの役割分担。攻撃バフ (buff) は南東の巨樹の祠のお参り /api/adv/pray (+0.25、30秒クールダウン) と動物の世話 /api/adv/care (+0.25、20秒クールダウン) だけで貯まる。魚は体力バフに変わり、eat で hpPts (通常 +1pt / レア +3pt、上限なし) が貯まる (効果: ハート上限 +floor(pts/2) / ゲージ満タンの回復量 +floor(pts/4))。consume は攻撃倍率と体力効果を返して両方リセットする。※旧仕様で魚から貯めた buff が残っている人は、それが一度だけ攻撃ボーナスとして読まれる (v5.36 の開示と同じ扱い。移行コードは入れない)。
+// v5.36: 魚バフの累積化。魚は湖畔の焚き火で焼いて食べる (クライアント側) ことにし、eat 1回で1匹ずつ (通常→レアの順) 食べて、バフが上乗せで貯まる (通常 +0.25 / レア +1.0、上限なし)。内部の buff は「ボーナス分」(0=なし) を保存し、API で返す時は合計倍率 (1+ボーナス) に直して小数2桁に丸める。消費 (ボス戦開始で全部使う) は従来どおり。
 // v5.35: 冒険制覇ボーナス。cleared が false→true に変わった瞬間に一度だけ +100pt (kind: adv_clear)。制覇を完成させたエンドポイントのレスポンスに advAward: 100 を載せる (クライアントが ★ +100pt のトーストを出す)。リプレイ制覇は /api/adv/replay-clear で +20pt (kind: adv_replay、日次上限なし。呼べるのは制覇済みの人だけ)。
 // v5.34: 冒険ワールド本番 (山頂ボス戦の記録 /api/adv/boss (倒した難易度モード名も保存)、湖の釣りの在庫とボス戦バフ /api/adv/fish、制覇フラグ advCleared を /api/players と /api/me で配る (進化ミニオン表示用))。進み具合は adv_progress に mode / fish_normal / fish_rare / buff の列を追加して保存。
 // v5.33: 1500ptの冒険ワールド (アカウントに adv を保存。店主は最初から解放。/api/adv/grant で店主が解放。冒険の進み具合は adv_progress に保存し、/api/adv/touch と /api/adv/state で読み書きする)。ワールド本体はクライアント/GLB側。
@@ -54,7 +56,7 @@ if (DATABASE_URL) {
 let boardMem = [];      // フォールバック時の掲示板 (メモリ内)
 let nextBoardId = 1;
 const advMem = new Map();   // v5.33: 冒険の進み具合キャッシュ loginId -> {cave, maze, summit, cleared} (DB時は起動時に読み込み、touch で書き戻す)
-function advDefault() { return { cave: false, maze: false, summit: false, cleared: false, mode: null, fishNormal: 0, fishRare: 0, buff: 0 }; }   // v5.34: mode=倒したボスの難易度名 / fish=釣った魚の在庫 / buff=食べて待機中のボス戦バフ倍率
+function advDefault() { return { cave: false, maze: false, summit: false, cleared: false, mode: null, fishNormal: 0, fishRare: 0, buff: 0, hpPts: 0 }; }   // v5.34: mode=倒したボスの難易度名 / fish=釣った魚の在庫 / buff=待機中のボス戦バフ (v5.37: 攻撃ボーナス分。お参り・世話でのみ貯まる) / hpPts=魚で貯めた体力バフpt
 
 async function storeInit() {
   if (!pool) { loadData(); return; }
@@ -101,7 +103,8 @@ async function storeInit() {
     await pool.query('ALTER TABLE adv_progress ADD COLUMN IF NOT EXISTS mode TEXT'); // v5.34: 倒したボスの難易度名
     await pool.query('ALTER TABLE adv_progress ADD COLUMN IF NOT EXISTS fish_normal INTEGER NOT NULL DEFAULT 0'); // v5.34: 釣った魚 (通常)
     await pool.query('ALTER TABLE adv_progress ADD COLUMN IF NOT EXISTS fish_rare INTEGER NOT NULL DEFAULT 0'); // v5.34: 釣った魚 (レア: 星の魚)
-    await pool.query('ALTER TABLE adv_progress ADD COLUMN IF NOT EXISTS buff DOUBLE PRECISION NOT NULL DEFAULT 0'); // v5.34: 待機中のボス戦バフ倍率 (0=なし)
+    await pool.query('ALTER TABLE adv_progress ADD COLUMN IF NOT EXISTS buff DOUBLE PRECISION NOT NULL DEFAULT 0'); // v5.34: 待機中のボス戦バフ (v5.36: ボーナス分を保存。0=なし、合計倍率は 1+buff)
+    await pool.query('ALTER TABLE adv_progress ADD COLUMN IF NOT EXISTS hp_pts INTEGER NOT NULL DEFAULT 0'); // v5.37: 魚で貯めた体力バフpt (上限なし)
     const r = await pool.query('SELECT * FROM accounts');
     for (const row of r.rows) {
       accounts.set(row.login_id, {
@@ -113,7 +116,7 @@ async function storeInit() {
     }
     const pr = await pool.query('SELECT * FROM adv_progress');
     for (const row of pr.rows) {
-      advMem.set(row.login_id, { cave: !!row.cave, maze: !!row.maze, summit: !!row.summit, cleared: !!row.cleared, mode: row.mode || null, fishNormal: row.fish_normal || 0, fishRare: row.fish_rare || 0, buff: row.buff || 0 });
+      advMem.set(row.login_id, { cave: !!row.cave, maze: !!row.maze, summit: !!row.summit, cleared: !!row.cleared, mode: row.mode || null, fishNormal: row.fish_normal || 0, fishRare: row.fish_rare || 0, buff: row.buff || 0, hpPts: row.hp_pts || 0 });
     }
     console.log('DB接続OK: アカウント ' + r.rows.length + ' 件を読み込みました');
   } catch (e) {
@@ -642,15 +645,23 @@ function advProgressOf(key) {
   return advMem.get(key) || advDefault();
 }
 
+// v5.36: 内部の buff は倍率への「ボーナス分」(0=なし)。API で外に出す時は合計倍率
+// (1+ボーナス) に直し、浮動小数の誤差が出ないよう小数2桁に丸める (ボーナスなしは 0)。
+function buffMult(buff) { return buff > 0 ? Math.round((1 + buff) * 100) / 100 : 0; }
+// v5.37: 体力バフpt からの換算 (ハート上限は2ptに+1、回復量は4ptに+1)
+function hpHearts(pts) { return Math.floor((pts | 0) / 2); }
+function hpHeal(pts) { return Math.floor((pts | 0) / 4); }
+function pubAdvProg(prog) { const hp = prog.hpPts | 0; return { ...prog, buff: buffMult(prog.buff || 0), hpPts: hp, heartsBonus: hpHearts(hp), healBonus: hpHeal(hp) }; }
+
 async function saveAdvProg(key, prog) {
   advMem.set(key, prog);
   if (pool) {
     try {
       await pool.query(
-        `INSERT INTO adv_progress (login_id, cave, maze, summit, cleared, mode, fish_normal, fish_rare, buff)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-         ON CONFLICT (login_id) DO UPDATE SET cave = $2, maze = $3, summit = $4, cleared = $5, mode = $6, fish_normal = $7, fish_rare = $8, buff = $9`,
-        [key, prog.cave, prog.maze, prog.summit, prog.cleared, prog.mode || null, prog.fishNormal | 0, prog.fishRare | 0, prog.buff || 0]);
+        `INSERT INTO adv_progress (login_id, cave, maze, summit, cleared, mode, fish_normal, fish_rare, buff, hp_pts)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         ON CONFLICT (login_id) DO UPDATE SET cave = $2, maze = $3, summit = $4, cleared = $5, mode = $6, fish_normal = $7, fish_rare = $8, buff = $9, hp_pts = $10`,
+        [key, prog.cave, prog.maze, prog.summit, prog.cleared, prog.mode || null, prog.fishNormal | 0, prog.fishRare | 0, prog.buff || 0, prog.hpPts | 0]);
     } catch (e) { console.error('冒険進捗のDB保存に失敗:', e.message); }
   }
 }
@@ -670,7 +681,7 @@ async function saveAdvProgAward(key, prog, wasCleared) {
 async function apiAdvState(body, res) {
   const a = authOf(body);
   if (!a) return sendJson(res, 401, { authFailed: true });
-  return sendJson(res, 200, { ok: true, progress: advProgressOf(a.loginId.toLowerCase()) });
+  return sendJson(res, 200, { ok: true, progress: pubAdvProg(advProgressOf(a.loginId.toLowerCase())) });
 }
 
 async function apiAdvTouch(body, res) {
@@ -684,7 +695,7 @@ async function apiAdvTouch(body, res) {
   prog[stone] = true;
   prog.cleared = !!(prog.cave && prog.maze && prog.summit);
   const advAward = await saveAdvProgAward(key, prog, wasCleared);
-  const resp = { ok: true, progress: prog };
+  const resp = { ok: true, progress: pubAdvProg(prog) };
   if (advAward > 0) resp.advAward = advAward;   // v5.35: 制覇した瞬間の応答にだけ載る
   return sendJson(res, 200, resp);
 }
@@ -703,7 +714,7 @@ async function apiAdvBoss(body, res) {
   prog.mode = label;
   prog.cleared = !!(prog.cave && prog.maze && prog.summit);
   const advAward = await saveAdvProgAward(key, prog, wasCleared);
-  const resp = { ok: true, progress: prog };
+  const resp = { ok: true, progress: pubAdvProg(prog) };
   if (advAward > 0) resp.advAward = advAward;   // v5.35: 制覇した瞬間の応答にだけ載る
   return sendJson(res, 200, resp);
 }
@@ -717,13 +728,16 @@ async function apiAdvReplayClear(body, res) {
   const key = a.loginId.toLowerCase();
   if (!advProgressOf(key).cleared) return sendJson(res, 400, { error: 'まだ制覇していません' });
   const r = await awardPoints(key, 'adv_replay');
-  const resp = { ok: true, progress: advProgressOf(key) };
+  const resp = { ok: true, progress: pubAdvProg(advProgressOf(key)) };
   if (r.added > 0) resp.advAward = r.added;
   return sendJson(res, 200, resp);
 }
 
-// v5.34: 湖の釣り。catch=魚を1匹得る (rare=true は星の魚)。eat=一番いい魚を食べて
-// ボス戦バフを待機させる (レア ×2.5 / 通常 ×1.5)。consume=ボス戦開始時にバフを使う。
+// v5.34: 湖の釣り。catch=魚を1匹得る (rare=true は星の魚)。
+// v5.37: eat=焚き火で焼いて1匹食べる (通常→レアの順)。魚は体力バフになり、食べるたびに
+// hpPts が貯まる (通常 +1pt / レア +3pt、上限なし)。応答には ate (normal/rare) と食後の
+// hpPts・heartsBonus・healBonus を載せる。consume=ボス戦開始時に攻撃バフと体力バフを
+// 両方使う (攻撃倍率 atkMult と体力効果を返して、両方 0 に戻す。1戦分)。
 async function apiAdvFish(body, res) {
   const a = authOf(body);
   if (!a) return sendJson(res, 401, { authFailed: true });
@@ -734,23 +748,51 @@ async function apiAdvFish(body, res) {
     if (body.rare) prog.fishRare = (prog.fishRare | 0) + 1;
     else prog.fishNormal = (prog.fishNormal | 0) + 1;
     await saveAdvProg(key, prog);
-    return sendJson(res, 200, { ok: true, progress: prog });
+    return sendJson(res, 200, { ok: true, progress: pubAdvProg(prog) });
   }
   if (action === 'eat') {
-    if ((prog.fishRare | 0) > 0) { prog.fishRare--; prog.buff = 2.5; }
-    else if ((prog.fishNormal | 0) > 0) { prog.fishNormal--; prog.buff = 1.5; }
+    let ate = null;
+    if ((prog.fishNormal | 0) > 0) { prog.fishNormal--; prog.hpPts = (prog.hpPts | 0) + 1; ate = 'normal'; }
+    else if ((prog.fishRare | 0) > 0) { prog.fishRare--; prog.hpPts = (prog.hpPts | 0) + 3; ate = 'rare'; }
     else return sendJson(res, 400, { error: '魚を持っていない' });
     await saveAdvProg(key, prog);
-    return sendJson(res, 200, { ok: true, progress: prog });
+    return sendJson(res, 200, { ok: true, ate, hpPts: prog.hpPts | 0, heartsBonus: hpHearts(prog.hpPts), healBonus: hpHeal(prog.hpPts), progress: pubAdvProg(prog) });
   }
   if (action === 'consume') {
-    const buff = prog.buff || 0;
+    const atkMult = buffMult(prog.buff || 0);
+    const hp = prog.hpPts | 0;
     prog.buff = 0;
+    prog.hpPts = 0;
     await saveAdvProg(key, prog);
-    return sendJson(res, 200, { ok: true, buff, progress: prog });
+    return sendJson(res, 200, { ok: true, buff: atkMult, atkMult, hpPts: hp, heartsBonus: hpHearts(hp), healBonus: hpHeal(hp), progress: pubAdvProg(prog) });
   }
   return sendJson(res, 400, { error: '不明な操作です' });
 }
+
+// v5.37: 攻撃バフの入手先。お参り (祠) と動物の世話はどちらも +0.25、クールダウンは
+// プレイヤーごと・種類ごとにサーバーで数える (メモリ内。再起動でリセットされるのは許容)。
+const PRAY_COOLDOWN_MS = 30000;
+const CARE_COOLDOWN_MS = 20000;
+const prayAt = new Map();   // loginId -> 最後にお参りした時刻
+const careAt = new Map();   // loginId -> 最後に世話した時刻
+async function advBuffGain(body, res, kind) {
+  const a = authOf(body);
+  if (!a) return sendJson(res, 401, { authFailed: true });
+  const key = a.loginId.toLowerCase();
+  const isPray = kind === 'pray';
+  const table = isPray ? prayAt : careAt;
+  const cd = isPray ? PRAY_COOLDOWN_MS : CARE_COOLDOWN_MS;
+  const now = Date.now();
+  const left = cd - (now - (table.get(key) || 0));
+  if (left > 0) return sendJson(res, 429, { error: 'cooldown', retryAfterSec: Math.ceil(left / 1000) });
+  table.set(key, now);
+  const prog = { ...advProgressOf(key) };
+  prog.buff = Math.round(((prog.buff || 0) + 0.25) * 100) / 100;
+  await saveAdvProg(key, prog);
+  return sendJson(res, 200, { ok: true, buff: buffMult(prog.buff), progress: pubAdvProg(prog) });
+}
+async function apiAdvPray(body, res) { return advBuffGain(body, res, 'pray'); }
+async function apiAdvCare(body, res) { return advBuffGain(body, res, 'care'); }
 
 async function apiPointsAll(body, res) {
   const a = authOf(body);
@@ -780,7 +822,7 @@ const API = {
   '/api/points/me': apiPointsMe,
   '/api/points/all': apiPointsAll, '/api/avatar/set': apiAvatarSet, '/api/doll/grant': apiDollGrant, '/api/wings/grant': apiWingsGrant,
   '/api/adv/grant': apiAdvGrant, '/api/adv/state': apiAdvState, '/api/adv/touch': apiAdvTouch, '/api/adv/boss': apiAdvBoss, '/api/adv/fish': apiAdvFish,
-  '/api/adv/replay-clear': apiAdvReplayClear
+  '/api/adv/replay-clear': apiAdvReplayClear, '/api/adv/pray': apiAdvPray, '/api/adv/care': apiAdvCare
 };
 
 // ---------- HTTP ----------
