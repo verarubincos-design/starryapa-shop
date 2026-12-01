@@ -161,7 +161,7 @@
 <div id="authScreen" class="screen">
   <div class="card">
     <h1>StarryApa</h1>
-    <div class="sub">みんなで歩ける小さなお店（v5.60）</div>
+    <div class="sub">みんなで歩ける小さなお店（v5.62）</div>
     <div class="tabs">
       <button id="tabLogin" class="active">ログイン</button>
       <button id="tabRegister">新規登録</button>
@@ -324,9 +324,12 @@
 </div>
 <div id="gatePanel" class="hidden">
   <h2>🌀 冒険ワールドのゲート</h2>
-  <div>冒険は制覇済み！ もう一度はじめから遊ぶ？</div>
+  <div id="gateIntro">冒険は制覇済み！ もう一度はじめから遊ぶ？</div>
+  <div id="gateReplayInfo" class="hidden"></div>
   <div class="craneBtns"><button id="btnGateNormal">⭐ クリア済で入る</button></div>
+  <div class="craneBtns"><button id="btnGateResume" class="hidden">▶️ リプレイのつづきをやる</button></div>
   <div class="craneBtns"><button id="btnGateReplay">🔄 ニューゲームで入る（記録は消えないよ）</button></div>
+  <div class="craneBtns"><button id="btnGateRestart" class="hidden">🗑️ リプレイを最初からやり直す</button></div>
   <div class="craneBtns"><button id="btnGateClose">やめる</button></div>
 </div>
 <div id="fightPanel" class="hidden">
@@ -1676,7 +1679,7 @@ function w2MoundH(lx, lz) {   // 前方後円墳の上面の高さ。墳丘の�
   if (dr > 0) h = Math.max(h, kofunTerrace(dr, 1.60));
   return h;
 }
-function groundHS(x, z) {
+function groundHS(x, z, raw) {   // v5.61: raw=true の時は ±0.2 の段差リミッターを外す (飛行時の足元サーフェス計算用)
   // v5.9: 学校の中。階段は坂として登れる。階の判定は直前の高さ (階段からしか2階へ行けないので連続する)
   let h;
   if (x > 300) {   // v5.42: 冒険ワールドの階判定 (迷宮・高原・ツリーハウスは直前の高さで判定。学校と同じ方式)
@@ -1689,8 +1692,10 @@ function groundHS(x, z) {
       else if (lx >= -22.1 && lx <= -17.9 && lz >= 30.9 && lz <= 35.1 && (selfStandY > 2 || wingMode)) h = 4.15;   // ツリーハウスのデッキ (v5.48: 高原と同じく、飛行で来てもデッキの上に降りられるように)
       else if (wingMode || onMound) { const mh = w2MoundH(lx, lz); if (mh >= 0) h = mh; }   // v5.48/v5.54: 遺跡の土饅頭の上 (飛行で降りる時と、乗っている間だけ。地上を歩く人は今まで通り高さ0で、入口にもそのまま入れる)
     }
-    if (h > selfStandY + 0.2) h = selfStandY + 0.2;
-    if (h < selfStandY - 0.2) h = selfStandY - 0.2;
+    if (!raw) {
+      if (h > selfStandY + 0.2) h = selfStandY + 0.2;
+      if (h < selfStandY - 0.2) h = selfStandY - 0.2;
+    }
     return h;
   }
   if (x >= 3.4 && x <= 9.9 && z >= -15.05 && z <= -14.2) h = 0.06 + 3.12 * Math.min(1, (9.9 - x) / 6.5);  // v5.23: StarryHouseの階段 (南の壁沿いを西へ登る長い直階段・各階+0.8mで16段)
@@ -1699,10 +1704,15 @@ function groundHS(x, z) {
   else if (inSchool(x, z)) h = selfStandY > 1.2 ? 2.38 : 0.06;
   else return groundH(x, z);
   // v5.10: 階の境目で高さが急に切り替わっても、視点が落ちないよう変化をなだらかにする
-  if (h > selfStandY + 0.2) h = selfStandY + 0.2;
-  if (h < selfStandY - 0.2) h = selfStandY - 0.2;
+  if (!raw) {
+    if (h > selfStandY + 0.2) h = selfStandY + 0.2;
+    if (h < selfStandY - 0.2) h = selfStandY - 0.2;
+  }
   return h;
 }
+// v5.61: 飛行中に「立てる面」になる高さ (groundHS の飛行中分岐そのもの。ただし段差リミッターなし —
+// リミッター越しに地形を追うと高度がガタガタするので、飛行の床・着陸判定はこちらで計算する)
+function flySurfaceH(x, z) { return groundHS(x, z, true); }
 function schoolY(x, z) { return (inSchool(x, z) || inHouse(x, z)) ? groundHS(x, z) : 0; }   // v5.9: 他の人にも階の高さを伝える (ry に載せる)。v5.22: StarryHouseも
 function advY(x, z) {   // v5.42: 冒険ワールドの階オフセットを他の人にも伝える (ry に載せる)
   if (x <= 300) return 0;
@@ -2237,10 +2247,17 @@ function updateMoundLatch() {   // v5.54: 「乗っている」状態の保持�
     if (!inBox) onMound = false;
   }
 }
-let advProg = { cave: false, maze: false, summit: false, cleared: false };   // 実際に効いている進み具合 (通常はサーバーと一致。リプレイ中は今回分だけのローカル記録)
+let advProg = { cave: false, maze: false, summit: false, cleared: false };   // 実際に効いている進み具合 (通常はサーバーと一致。リプレイ中はサーバー保存のリプレイ進行と一致)
 let advServerProg = { cave: false, maze: false, summit: false, cleared: false };   // v5.49: サーバーの記録そのもの (リプレイ中も上書きされない。ミニオンの進化判定はこちら)
-let replayMode = false;   // v5.49: 制覇済みの人が「ニューゲームで入る」を選んだ時だけ true。町に戻ると終わる
+let advServerReplay = { cave: false, maze: false, summit: false };   // v5.62: サーバー保存のリプレイ進行 (progress.replay)。ゲートの選択肢と「つづき」の復元はこちらから
+let replayMode = false;   // v5.49: 制覇済みの人がリプレイで入った時だけ true。町に戻るとその訪問のリプレイは終わるが、進行はサーバーに残る (v5.62)
 let replayAwardSent = false;   // v5.49: リプレイ制覇の +20pt 申請は1回の訪問につき1回だけ
+function replayOf(progress) {   // v5.62: サーバー応答からリプレイ進行を取り出す (replay が無い旧応答でも rp* から拾う)
+  if (!progress) return { cave: false, maze: false, summit: false };
+  if (progress.replay) return { cave: !!progress.replay.cave, maze: !!progress.replay.maze, summit: !!progress.replay.summit };
+  return { cave: !!progress.rpCave, maze: !!progress.rpMaze, summit: !!progress.rpSummit };
+}
+function replayHas(rp) { return !!(rp.cave || rp.maze || rp.summit); }
 let world2Loaded = false, world2Loading = false, w2Loader = null;
 let gateGlowMat = null; const stoneMats = {};
 let celebrated = false, tumble = null, noFlyToastAt = 0;
@@ -2301,43 +2318,65 @@ function updateTumble(dt) {   // 山の中腹チェックを未クリアで越�
 // ---------------- v5.45: 洞窟の試練 ----------------
 function syncAdv(progress) {   // サーバーの進み具合を全部取り込む (魚・バフ・モード名つき)
   advServerProg = progress;
+  advServerReplay = replayOf(progress);   // v5.62: 保存済みリプレイ進行も常に取り込む
   advFish = { fishNormal: progress.fishNormal | 0, fishRare: progress.fishRare | 0, buff: progress.buff || 0, hpPts: progress.hpPts | 0, heartsBonus: progress.heartsBonus | 0, healBonus: progress.healBonus | 0 };   // 魚とバフはリプレイ中も共有なので常に取り込む (v5.59: 体力バフptと換算値も)
-  if (replayMode) return;   // v5.49: リプレイ中はサーバーのクリア状態でローカル記録を上書きしない (試練の扉も開けない)
+  if (replayMode) {   // v5.62: リプレイ中はサーバー保存の rp が正本。本編のクリア状態では上書きしない。制覇直後に rp が空に戻っても、その訪問の間は光ったままにするため OR で積む
+    const rp = advServerReplay;
+    advProg = { cave: advProg.cave || rp.cave, maze: advProg.maze || rp.maze, summit: advProg.summit || rp.summit, cleared: false };
+    advProg.cleared = !!(advProg.cave && advProg.maze && advProg.summit);
+    if (advProg.cave) trialPassed = [true, true, true];   // リプレイで洞窟を終えていれば試練の扉は開いたまま
+    applyAdvVisuals();
+    return;
+  }
   advProg = progress;
   if (progress.cave) trialPassed = [true, true, true];   // クリア済みなら試練の扉は開いたまま
   applyAdvVisuals();
 }
-// ---------------- v5.49: リプレイ (ニューゲーム) ----------------
-function startReplay() {   // 今回の訪問だけ、はじめから遊び直す。サーバーの記録 (advServerProg) には一切触らない
+// ---------------- v5.62: リプレイ (ニューゲーム) はサーバー保存 ----------------
+function startReplay(resume) {   // resume=true: 保存済みのリプレイ進行から再開 / false: まっさらから。本編の記録 (advServerProg) には一切触らない
   replayMode = true;
   replayAwardSent = false;
-  advProg = { cave: false, maze: false, summit: false, cleared: false };
-  trialPassed = [false, false, false];   // 試練の扉は全部閉じて、試練もやり直し
+  if (resume) {
+    const rp = advServerReplay;
+    advProg = { cave: rp.cave, maze: rp.maze, summit: rp.summit, cleared: !!(rp.cave && rp.maze && rp.summit) };
+    trialPassed = rp.cave ? [true, true, true] : [false, false, false];   // 洞窟クリア済みなら試練の扉は開いたまま
+  } else {
+    advProg = { cave: false, maze: false, summit: false, cleared: false };
+    trialPassed = [false, false, false];   // 試練の扉は全部閉じて、試練もやり直し
+  }
   shoutArmed = 0;
   if (quizOpen) closeQuiz();
   celebrated = false;   // リプレイで制覇し直したら、帰りの🎉ももう一度出す
   applyAdvVisuals();
+  if (advProg.cleared) checkReplayClear();   // 前回、山頂保存の直後に通信が切れていた場合の取りこぼし回収
 }
-function endReplay() {   // 町に戻ったらリプレイ終了。効いている進み具合をサーバーの記録に戻す
+function endReplay() {   // 町に戻ったらその訪問のリプレイは終わり。進行はサーバーに保存済みなので、次回は「つづき」から再開できる (v5.62)。効いている進み具合はサーバーの本編記録に戻す
   if (!replayMode) return;
   replayMode = false;
   advProg = advServerProg;
   if (advProg.cave) trialPassed = [true, true, true];
   applyAdvVisuals();
 }
-function localAdvClear(k) {   // リプレイ中のクリア記録 (クリア自体はサーバーには送らない)
-  advProg[k] = true;
-  if (advProg.cave && advProg.maze && advProg.summit) advProg.cleared = true;
+function checkReplayClear() {   // v5.62: リプレイの3ステージが揃ったら +20pt を1回だけ申請する (サーバーが rp の揃いを確認して支払い、rp を空に戻す。本編の記録には触らない)
+  if (!replayMode || replayAwardSent) return;
+  if (!(advProg.cave && advProg.maze && advProg.summit)) return;
+  advProg.cleared = true;
+  replayAwardSent = true;
   applyAdvVisuals();
-  if (advProg.cleared && !replayAwardSent) {   // v5.49: リプレイ制覇の瞬間に1回だけ +20pt を申請する (リプレイ中、唯一のサーバー送信。元の制覇記録には触らない)
-    replayAwardSent = true;
-    (async () => {
-      try {
-        const { data } = await apiAuth('/api/adv/replay-clear', {});
-        if (data && data.advAward > 0) ptsToast(data.advAward);
-      } catch (e) {}
-    })();
-  }
+  (async () => {
+    try {
+      const { data } = await apiAuth('/api/adv/replay-clear', {});
+      if (data && data.progress) syncAdv(data.progress);
+      if (data && data.advAward > 0) ptsToast(data.advAward);
+    } catch (e) {}
+  })();
+}
+async function saveReplayStage(k) {   // v5.62: リプレイ中の石クリアをサーバーへ即保存する。成功したら true
+  try {
+    const { data } = await apiAuth('/api/adv/replay-stage', { stone: k });
+    if (data && data.progress) { syncAdv(data.progress); return true; }
+  } catch (e) {}
+  return false;
 }
 function passTrial(i) {
   trialPassed[i] = true;
@@ -2484,8 +2523,12 @@ async function winBoss() {
   bossFight = null;
   $('fightPanel').classList.add('hidden');
   bossEyesReset();
-  if (replayMode) {
-    localAdvClear('summit');   // v5.49: リプレイ中はサーバーに送らず、今回分だけ記録する
+  if (replayMode) {   // v5.62: リプレイ中もサーバーの rp へ即保存する (本編の記録・mode には触らない)
+    try {
+      const { data } = await apiAuth('/api/adv/replay-boss', { mode: f.mode });
+      if (data && data.progress) syncAdv(data.progress);
+    } catch (e) {}
+    checkReplayClear();
   } else {
     try {
       const { data } = await apiAuth('/api/adv/boss', { mode: f.mode });
@@ -4187,7 +4230,7 @@ function exitBath() {
 $('bathBtn').onclick = () => { if (bathing) exitBath(); else enterBath(); };
 
 // ---------- 翼 (v5.33): 1000ptのごほうび。解放された人だけ、どこからでも飛べる ----------
-let wingMode = false, wingPhase = '', wAlt = 0;   // wAlt は地面からの高さ (m)。高さは rideY に載せて全員へ中継する
+let wingMode = false, wingPhase = '', wAlt = 0, wY = 0, wUpT = 0, wPush = false;   // v5.61: wY が飛行中の絶対高度 (足元の世界Y)。wAlt は今いる場所の「立てる面」からの clearance (衝突スキップ判定用に毎フレーム再計算)。wUpT は離陸の目標高度、wPush は地形の床に押し上げられている最中か。高さは rideY に載せて全員へ中継する
 const wingInput = { u: false, d: false };
 function flapWings(av, airborne, now) {
   if (!av.wingR || !av.wingL) return;
@@ -4197,24 +4240,45 @@ function flapWings(av, airborne, now) {
   av.wingR.rotation.z = a; av.wingL.rotation.z = -a;
 }
 function endWingFlight() {
-  wingMode = false; wingPhase = ''; wAlt = 0;
+  wingMode = false; wingPhase = ''; wAlt = 0; wY = 0; wUpT = 0; wPush = false;
   $('wingPad').classList.add('hidden');
 }
+// v5.61: 飛行高度は絶対高度 (wY) で持つ。旧仕様は「地面からの高さ (wAlt)」だったので、
+// 足元 = groundHS + wAlt が地形の起伏 (谷・段・斜面) をそのまま拾ってガタガタしていた。
+// 入力なしでは高度を変えず、谷では水平に飛ぶ。上り地形で足元が近づいた時だけ、
+// 上昇速度 (3.0m/s) を上限に滑らかに押し上げる (段差でも瞬間移動はしない)。
+// 床は「立てる面 + 0.6」を絶対に割り込まない。ただし押し上げは面 + 1.3 まで続ける:
+// 移動の当たり判定が外れるのが clearance 1.2 超で、0.6 で止めると崖やリージョンの
+// 継ぎ目で歩行側の当たり判定に引っかかって止まってしまうため。
 function updateWings(dt) {
+  const surf = flySurfaceH(pos.x, pos.z);   // 今いる場所で立てる面の高さ (高原・デッキ・墳丘・階を含む)
   if (wingPhase === 'up') {
-    wAlt += 3.0 * dt;
-    if (wAlt >= 2.4) { wAlt = 2.4; wingPhase = 'fly'; }
+    wY += 3.0 * dt;
+    if (wY >= wUpT) { wY = wUpT; wingPhase = 'fly'; }   // 離陸は今まで通り、離陸地点の足元+2.4mまで自動上昇
   } else if (wingPhase === 'down') {
-    wAlt -= 3.0 * dt;
-    if (wAlt <= 0) { endWingFlight(); rideY = 0; return; }
+    wY -= 3.0 * dt;
+    if (wY <= surf + 0.02) { endWingFlight(); rideY = 0; return; }   // 足元の面に着いたら着陸
   } else {
     let cl = 0;
     if (keys.Space || wingInput.u) cl += 1;
     if (keys.KeyC || wingInput.d) cl -= 1;
-    wAlt = THREE.MathUtils.clamp(wAlt + cl * 3.0 * dt, 0, 15);   // 高さは最大15mまで
-    if (wAlt <= 0 && cl < 0) { endWingFlight(); rideY = 0; return; }
+    if (cl < 0) {
+      wY -= 3.0 * dt;
+      wPush = false;
+      if (wY <= surf + 0.02) { endWingFlight(); rideY = 0; return; }   // 下降入力で面に着いたら着陸
+    } else {
+      const minY = surf + 0.6;                 // 地形の床: これより下には行かない
+      const maxY = minY + 15;                  // 高さ上限は床から15m (上昇を止めるだけ。下へは引っ張らない)
+      if (wY < minY) wPush = true;             // 床に触れたら押し上げ開始
+      let dy = cl * 3.0 * dt;
+      if (wPush) dy = Math.max(dy, Math.min(3.0 * dt, surf + 1.3 - wY));   // 上昇速度の上限は入力分と合わせて 3.0m/s
+      wY += dy;
+      if (cl > 0 && wY > maxY) wY = Math.max(maxY, wY - dy);   // 上限を超えた分だけ戻す (地形が下がっても高度は下げない)
+      if (wPush && wY >= surf + 1.3) wPush = false;
+    }
   }
-  rideY = wAlt;
+  wAlt = wY - surf;
+  rideY = wY - groundHS(pos.x, pos.z);   // 足元 = groundHS + rideY = wY (絶対高度) になるよう逆算して中継する
 }
 $('wingBtn').onclick = () => {
   if (!me || !me.wings) return;
@@ -4223,25 +4287,44 @@ $('wingBtn').onclick = () => {
     if (selfStandY < -5) { dollToast('ここでは飛べない'); return; }   // v5.42: 迷宮の中
     if (inW2() && Math.hypot(pos.x - W2_MT.x, pos.z - W2_MT.z) < 30) { dollToast('この山では飛べない！'); return; }   // v5.42: 冒険の山は禁飛
     wingMode = true; wingPhase = 'up';
+    wY = groundHS(pos.x, pos.z) + rideY;   // v5.61: 離陸位置の足元の高さから絶対高度を始める
+    wUpT = flySurfaceH(pos.x, pos.z) + 2.4; wPush = false;
     $('wingPad').classList.remove('hidden');
   } else if (wingPhase !== 'down') wingPhase = 'down';
 };
 // ---------- v5.42: 冒険ワールドのゲートと仕掛け ----------
-function openGatePanel() { $('gatePanel').classList.remove('hidden'); }
+function openGatePanel() {   // v5.62: 保存済みリプレイ進行の有無で選択肢を出し分ける
+  const rp = advServerReplay;
+  const has = replayHas(rp);
+  $('gateReplayInfo').classList.toggle('hidden', !has);
+  if (has) $('gateReplayInfo').textContent = 'リプレイ進行中： 洞窟' + (rp.cave ? '✓' : '✗') + ' 迷宮' + (rp.maze ? '✓' : '✗') + ' 山頂' + (rp.summit ? '✓' : '✗') + '（途中でやめても保存されるよ）';
+  $('gateIntro').textContent = has ? '冒険は制覇済み！ リプレイの途中だよ。どうする？' : '冒険は制覇済み！ もう一度はじめから遊ぶ？';
+  $('btnGateResume').classList.toggle('hidden', !has);
+  $('btnGateRestart').classList.toggle('hidden', !has);
+  $('btnGateReplay').classList.toggle('hidden', has);
+  $('gatePanel').classList.remove('hidden');
+}
 function closeGatePanel() { $('gatePanel').classList.add('hidden'); }
-async function enterAdventure(replay) {   // v5.49: replay=true なら今回の訪問だけニューゲームで入る
+async function enterAdventure(mode) {   // v5.62: mode=false クリア済で入る / 'resume' リプレイのつづき / 'fresh' リプレイを最初から (保存済みがあれば消してから)
   closeGatePanel();
   if (!world2Loaded) {
     dollToast('冒険ワールドを読み込み中…');
     await loadWorld2();
     if (!world2Loaded) { dollToast('読み込みに失敗しました'); return; }
   }
-  if (replay) startReplay();
+  if (mode === 'fresh') {
+    try { const { data } = await apiAuth('/api/adv/replay-reset', {}); if (data && data.progress) syncAdv(data.progress); } catch (e) {}
+    startReplay(false);
+  } else if (mode === 'resume') {
+    startReplay(true);
+  }
   teleport(551, 38, 0);   // v5.46: 池の西の砂浜に到着
   fetchAdvState();
 }
 $('btnGateNormal').onclick = () => enterAdventure(false);
-$('btnGateReplay').onclick = () => enterAdventure(true);
+$('btnGateResume').onclick = () => enterAdventure('resume');
+$('btnGateReplay').onclick = () => enterAdventure('fresh');
+$('btnGateRestart').onclick = () => enterAdventure('fresh');
 $('btnGateClose').onclick = () => closeGatePanel();
 $('gateBtn').onclick = async () => {
   if (!inW2()) {
@@ -4253,7 +4336,7 @@ $('gateBtn').onclick = async () => {
     const wasCleared = advProg.cleared;   // 効いている進み具合 (リプレイ中は今回分) で判定する
     teleport(9.3, 18.5, 0);   // v5.46: 町側ゲートの西 (町側) に戻る
     if (wasCleared && !celebrated) { celebrated = true; setTimeout(() => dollToast('🎉 冒険制覇！おつかれさま！'), 400); }
-    endReplay();   // v5.49: 町に戻ったらリプレイは終わり (次に入る時にまた選べる)
+    endReplay();   // v5.62: 町に戻ったらその訪問のリプレイは終わり (進行はサーバーに残るので、次は「つづき」から再開できる)
   }
 };
 $('mazeBtn').onclick = () => {
@@ -4310,9 +4393,11 @@ $('stoneBtn').onclick = async () => {
     return;
   }
   if (advProg[k]) { dollToast('もう光っている'); return; }
-  if (replayMode) {   // v5.49: リプレイ中はサーバーに送らず、今回分だけ記録する
-    localAdvClear(k);
+  if (replayMode) {   // v5.62: リプレイ中もサーバーの rp へ即保存する (本編の記録には触らない)
+    const ok = await saveReplayStage(k);
+    if (!ok) { dollToast('保存に失敗しました'); return; }
     dollToast(k === 'cave' ? '洞窟クリア！⭐' : '迷宮クリア！⭐');
+    checkReplayClear();
     if (advProg.cleared) setTimeout(() => dollToast('全部の星の石が光った！帰りのゲートへ行こう'), 600);
     return;
   }
