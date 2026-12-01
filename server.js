@@ -1,4 +1,5 @@
 // StarryApa みんなで歩けるお店 (Render用スタンドアロン版) v5.16
+// v5.38: リプレイ (ニューゲーム) の進行もサーバー保存に。adv_progress に rp_cave / rp_maze / rp_summit を追加し、リプレイ中の各ステージクリアは /api/adv/replay-stage (石) と /api/adv/replay-boss (山頂ボス) で即保存する (順番もサーバーで強制: 迷宮は洞窟の後、山頂は両方の後)。本編の cave/maze/summit/cleared/mode には一切触らない。/api/adv/replay-reset で保存済みリプレイを消して最初から。/api/adv/replay-clear は rp 3つが揃った時だけ +20pt を払い、支払いと同時に rp を空に戻す (二重払い防止: 揃っていない呼び出しは 400)。
 // v5.37: バフの役割分担。攻撃バフ (buff) は南東の巨樹の祠のお参り /api/adv/pray (+0.25、30秒クールダウン) と動物の世話 /api/adv/care (+0.25、20秒クールダウン) だけで貯まる。魚は体力バフに変わり、eat で hpPts (通常 +1pt / レア +3pt、上限なし) が貯まる (効果: ハート上限 +floor(pts/2) / ゲージ満タンの回復量 +floor(pts/4))。consume は攻撃倍率と体力効果を返して両方リセットする。※旧仕様で魚から貯めた buff が残っている人は、それが一度だけ攻撃ボーナスとして読まれる (v5.36 の開示と同じ扱い。移行コードは入れない)。
 // v5.36: 魚バフの累積化。魚は湖畔の焚き火で焼いて食べる (クライアント側) ことにし、eat 1回で1匹ずつ (通常→レアの順) 食べて、バフが上乗せで貯まる (通常 +0.25 / レア +1.0、上限なし)。内部の buff は「ボーナス分」(0=なし) を保存し、API で返す時は合計倍率 (1+ボーナス) に直して小数2桁に丸める。消費 (ボス戦開始で全部使う) は従来どおり。
 // v5.35: 冒険制覇ボーナス。cleared が false→true に変わった瞬間に一度だけ +100pt (kind: adv_clear)。制覇を完成させたエンドポイントのレスポンスに advAward: 100 を載せる (クライアントが ★ +100pt のトーストを出す)。リプレイ制覇は /api/adv/replay-clear で +20pt (kind: adv_replay、日次上限なし。呼べるのは制覇済みの人だけ)。
@@ -56,7 +57,7 @@ if (DATABASE_URL) {
 let boardMem = [];      // フォールバック時の掲示板 (メモリ内)
 let nextBoardId = 1;
 const advMem = new Map();   // v5.33: 冒険の進み具合キャッシュ loginId -> {cave, maze, summit, cleared} (DB時は起動時に読み込み、touch で書き戻す)
-function advDefault() { return { cave: false, maze: false, summit: false, cleared: false, mode: null, fishNormal: 0, fishRare: 0, buff: 0, hpPts: 0 }; }   // v5.34: mode=倒したボスの難易度名 / fish=釣った魚の在庫 / buff=待機中のボス戦バフ (v5.37: 攻撃ボーナス分。お参り・世話でのみ貯まる) / hpPts=魚で貯めた体力バフpt
+function advDefault() { return { cave: false, maze: false, summit: false, cleared: false, mode: null, fishNormal: 0, fishRare: 0, buff: 0, hpPts: 0, rpCave: false, rpMaze: false, rpSummit: false }; }   // v5.34: mode=倒したボスの難易度名 / fish=釣った魚の在庫 / buff=待機中のボス戦バフ (v5.37: 攻撃ボーナス分。お参り・世話でのみ貯まる) / hpPts=魚で貯めた体力バフpt / v5.38: rp*=リプレイ (ニューゲーム) の進行。本編の記録とは別枠で保存する
 
 async function storeInit() {
   if (!pool) { loadData(); return; }
@@ -105,6 +106,9 @@ async function storeInit() {
     await pool.query('ALTER TABLE adv_progress ADD COLUMN IF NOT EXISTS fish_rare INTEGER NOT NULL DEFAULT 0'); // v5.34: 釣った魚 (レア: 星の魚)
     await pool.query('ALTER TABLE adv_progress ADD COLUMN IF NOT EXISTS buff DOUBLE PRECISION NOT NULL DEFAULT 0'); // v5.34: 待機中のボス戦バフ (v5.36: ボーナス分を保存。0=なし、合計倍率は 1+buff)
     await pool.query('ALTER TABLE adv_progress ADD COLUMN IF NOT EXISTS hp_pts INTEGER NOT NULL DEFAULT 0'); // v5.37: 魚で貯めた体力バフpt (上限なし)
+    await pool.query('ALTER TABLE adv_progress ADD COLUMN IF NOT EXISTS rp_cave BOOLEAN NOT NULL DEFAULT FALSE'); // v5.38: リプレイ進行 (洞窟)
+    await pool.query('ALTER TABLE adv_progress ADD COLUMN IF NOT EXISTS rp_maze BOOLEAN NOT NULL DEFAULT FALSE'); // v5.38: リプレイ進行 (迷宮)
+    await pool.query('ALTER TABLE adv_progress ADD COLUMN IF NOT EXISTS rp_summit BOOLEAN NOT NULL DEFAULT FALSE'); // v5.38: リプレイ進行 (山頂)
     const r = await pool.query('SELECT * FROM accounts');
     for (const row of r.rows) {
       accounts.set(row.login_id, {
@@ -116,7 +120,7 @@ async function storeInit() {
     }
     const pr = await pool.query('SELECT * FROM adv_progress');
     for (const row of pr.rows) {
-      advMem.set(row.login_id, { cave: !!row.cave, maze: !!row.maze, summit: !!row.summit, cleared: !!row.cleared, mode: row.mode || null, fishNormal: row.fish_normal || 0, fishRare: row.fish_rare || 0, buff: row.buff || 0, hpPts: row.hp_pts || 0 });
+      advMem.set(row.login_id, { cave: !!row.cave, maze: !!row.maze, summit: !!row.summit, cleared: !!row.cleared, mode: row.mode || null, fishNormal: row.fish_normal || 0, fishRare: row.fish_rare || 0, buff: row.buff || 0, hpPts: row.hp_pts || 0, rpCave: !!row.rp_cave, rpMaze: !!row.rp_maze, rpSummit: !!row.rp_summit });
     }
     console.log('DB接続OK: アカウント ' + r.rows.length + ' 件を読み込みました');
   } catch (e) {
@@ -651,17 +655,17 @@ function buffMult(buff) { return buff > 0 ? Math.round((1 + buff) * 100) / 100 :
 // v5.37: 体力バフpt からの換算 (ハート上限は2ptに+1、回復量は4ptに+1)
 function hpHearts(pts) { return Math.floor((pts | 0) / 2); }
 function hpHeal(pts) { return Math.floor((pts | 0) / 4); }
-function pubAdvProg(prog) { const hp = prog.hpPts | 0; return { ...prog, buff: buffMult(prog.buff || 0), hpPts: hp, heartsBonus: hpHearts(hp), healBonus: hpHeal(hp) }; }
+function pubAdvProg(prog) { const hp = prog.hpPts | 0; return { ...prog, buff: buffMult(prog.buff || 0), hpPts: hp, heartsBonus: hpHearts(hp), healBonus: hpHeal(hp), replay: { cave: !!prog.rpCave, maze: !!prog.rpMaze, summit: !!prog.rpSummit } }; }   // v5.38: replay=保存済みリプレイ進行 (rp* の読みやすい別名)
 
 async function saveAdvProg(key, prog) {
   advMem.set(key, prog);
   if (pool) {
     try {
       await pool.query(
-        `INSERT INTO adv_progress (login_id, cave, maze, summit, cleared, mode, fish_normal, fish_rare, buff, hp_pts)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-         ON CONFLICT (login_id) DO UPDATE SET cave = $2, maze = $3, summit = $4, cleared = $5, mode = $6, fish_normal = $7, fish_rare = $8, buff = $9, hp_pts = $10`,
-        [key, prog.cave, prog.maze, prog.summit, prog.cleared, prog.mode || null, prog.fishNormal | 0, prog.fishRare | 0, prog.buff || 0, prog.hpPts | 0]);
+        `INSERT INTO adv_progress (login_id, cave, maze, summit, cleared, mode, fish_normal, fish_rare, buff, hp_pts, rp_cave, rp_maze, rp_summit)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+         ON CONFLICT (login_id) DO UPDATE SET cave = $2, maze = $3, summit = $4, cleared = $5, mode = $6, fish_normal = $7, fish_rare = $8, buff = $9, hp_pts = $10, rp_cave = $11, rp_maze = $12, rp_summit = $13`,
+        [key, prog.cave, prog.maze, prog.summit, prog.cleared, prog.mode || null, prog.fishNormal | 0, prog.fishRare | 0, prog.buff || 0, prog.hpPts | 0, !!prog.rpCave, !!prog.rpMaze, !!prog.rpSummit]);
     } catch (e) { console.error('冒険進捗のDB保存に失敗:', e.message); }
   }
 }
@@ -719,16 +723,62 @@ async function apiAdvBoss(body, res) {
   return sendJson(res, 200, resp);
 }
 
+// v5.38: リプレイ (ニューゲーム) の進行保存。本編の記録 (cave/maze/summit/cleared/mode)
+// には一切触らず、rp* だけを読み書きする。対象は本編制覇済みの人だけ (未制覇は 400)。
+// 順番も本編と同じく強制する: 迷宮は洞窟の後、山頂ボスは洞窟+迷宮の後。
+async function apiAdvReplayStage(body, res) {   // 石のステージ (洞窟・迷宮) のクリア保存
+  const a = authOf(body);
+  if (!a) return sendJson(res, 401, { authFailed: true });
+  const stone = String(body.stone || '');
+  if (!['cave', 'maze'].includes(stone)) return sendJson(res, 400, { error: '不明な石です' });
+  const key = a.loginId.toLowerCase();
+  const prog = { ...advProgressOf(key) };
+  if (!prog.cleared) return sendJson(res, 400, { error: 'まだ制覇していません' });
+  if (stone === 'maze' && !prog.rpCave) return sendJson(res, 400, { error: 'リプレイの洞窟がまだです' });
+  if (stone === 'cave') prog.rpCave = true; else prog.rpMaze = true;
+  await saveAdvProg(key, prog);
+  return sendJson(res, 200, { ok: true, progress: pubAdvProg(prog) });
+}
+
+async function apiAdvReplayBoss(body, res) {   // 山頂ボス勝利の保存 (本編の /api/adv/boss のリプレイ版。mode は検証だけに使い、本編の mode には書かない)
+  const a = authOf(body);
+  if (!a) return sendJson(res, 401, { authFailed: true });
+  const label = BOSS_MODES[String(body.mode || '')];
+  if (!label) return sendJson(res, 400, { error: '不明な難易度です' });
+  const key = a.loginId.toLowerCase();
+  const prog = { ...advProgressOf(key) };
+  if (!prog.cleared) return sendJson(res, 400, { error: 'まだ制覇していません' });
+  if (!(prog.rpCave && prog.rpMaze)) return sendJson(res, 400, { error: 'リプレイの洞窟と迷宮がまだです' });
+  prog.rpSummit = true;
+  await saveAdvProg(key, prog);
+  return sendJson(res, 200, { ok: true, progress: pubAdvProg(prog) });
+}
+
+async function apiAdvReplayReset(body, res) {   // 保存済みリプレイを消して最初から (本編の記録は不変)
+  const a = authOf(body);
+  if (!a) return sendJson(res, 401, { authFailed: true });
+  const key = a.loginId.toLowerCase();
+  const prog = { ...advProgressOf(key) };
+  prog.rpCave = false; prog.rpMaze = false; prog.rpSummit = false;
+  await saveAdvProg(key, prog);
+  return sendJson(res, 200, { ok: true, progress: pubAdvProg(prog) });
+}
+
 // v5.35: リプレイ (ニューゲーム) 制覇のごほうび +20pt。本編の制覇記録がある人だけが対象で、
-// 未制覇の人が呼んでも何も起きない。クライアントはリプレイ訪問1回につき1回だけ呼ぶ想定で、
-// 呼ばれるたびに +20pt (日次上限なし)。
+// 未制覇の人が呼んでも何も起きない。
+// v5.38: 支払いは rp 3つが全部揃った時だけ (揃っていない呼び出しは 400)。支払いと同時に
+// rp を空に戻すので、次の周回はまっさらから始まり、二重払いも起きない (日次上限なし)。
 async function apiAdvReplayClear(body, res) {
   const a = authOf(body);
   if (!a) return sendJson(res, 401, { authFailed: true });
   const key = a.loginId.toLowerCase();
-  if (!advProgressOf(key).cleared) return sendJson(res, 400, { error: 'まだ制覇していません' });
+  const prog = { ...advProgressOf(key) };
+  if (!prog.cleared) return sendJson(res, 400, { error: 'まだ制覇していません' });
+  if (!(prog.rpCave && prog.rpMaze && prog.rpSummit)) return sendJson(res, 400, { error: 'リプレイがまだ終わっていません' });
+  prog.rpCave = false; prog.rpMaze = false; prog.rpSummit = false;
+  await saveAdvProg(key, prog);
   const r = await awardPoints(key, 'adv_replay');
-  const resp = { ok: true, progress: pubAdvProg(advProgressOf(key)) };
+  const resp = { ok: true, progress: pubAdvProg(prog) };
   if (r.added > 0) resp.advAward = r.added;
   return sendJson(res, 200, resp);
 }
@@ -822,7 +872,7 @@ const API = {
   '/api/points/me': apiPointsMe,
   '/api/points/all': apiPointsAll, '/api/avatar/set': apiAvatarSet, '/api/doll/grant': apiDollGrant, '/api/wings/grant': apiWingsGrant,
   '/api/adv/grant': apiAdvGrant, '/api/adv/state': apiAdvState, '/api/adv/touch': apiAdvTouch, '/api/adv/boss': apiAdvBoss, '/api/adv/fish': apiAdvFish,
-  '/api/adv/replay-clear': apiAdvReplayClear, '/api/adv/pray': apiAdvPray, '/api/adv/care': apiAdvCare
+  '/api/adv/replay-clear': apiAdvReplayClear, '/api/adv/replay-stage': apiAdvReplayStage, '/api/adv/replay-boss': apiAdvReplayBoss, '/api/adv/replay-reset': apiAdvReplayReset, '/api/adv/pray': apiAdvPray, '/api/adv/care': apiAdvCare
 };
 
 // ---------- HTTP ----------
