@@ -104,6 +104,8 @@
   #stoneBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(150,110,30,0.94); color: #fff; border: 1px solid rgba(255,230,160,0.7); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
   #fishBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(30,110,130,0.94); color: #fff; border: 1px solid rgba(160,230,255,0.65); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
   #fishEatBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 118px; z-index: 17; background: rgba(190,110,40,0.94); color: #fff; border: 1px solid rgba(255,217,160,0.6); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
+  #prayBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(120,84,30,0.94); color: #fff; border: 1px solid rgba(255,230,160,0.7); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
+  #careBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(150,90,120,0.94); color: #fff; border: 1px solid rgba(255,217,160,0.6); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
   #quizPanel, #bossPanel, #fightPanel, #gatePanel { position: fixed; left: 50%; top: 4%; transform: translateX(-50%); z-index: 24; width: min(94vw, 400px); background: rgba(30,22,14,0.96); border: 1px solid rgba(255,217,160,0.55); border-radius: 14px; padding: 12px 14px; font-size: 13px; color: #fff; }
   #quizPanel h2, #bossPanel h2, #fightPanel h2, #gatePanel h2 { font-size: 15px; color: #ffe9b8; margin-bottom: 8px; }
   #quizQ { font-size: 14px; margin-bottom: 6px; }
@@ -159,7 +161,7 @@
 <div id="authScreen" class="screen">
   <div class="card">
     <h1>StarryApa</h1>
-    <div class="sub">みんなで歩ける小さなお店（v5.55）</div>
+    <div class="sub">みんなで歩ける小さなお店（v5.60）</div>
     <div class="tabs">
       <button id="tabLogin" class="active">ログイン</button>
       <button id="tabRegister">新規登録</button>
@@ -267,7 +269,9 @@
 <button id="treeBtn" class="hidden">🌳 ツリーハウスに登る</button>
 <button id="stoneBtn" class="hidden">⭐ 星の石に触る</button>
 <button id="fishBtn" class="hidden">🎣 釣りをする</button>
-<button id="fishEatBtn" class="hidden">🐟 魚を食べる</button>
+<button id="fishEatBtn" class="hidden">🔥 焼いて食べる</button>
+<button id="prayBtn" class="hidden">⛩ お参りする</button>
+<button id="careBtn" class="hidden">🐾 世話をする</button>
 <div id="flyPad" class="hidden">
   <div class="flyRow">
     <button id="flyL">◀ 左</button>
@@ -1651,9 +1655,26 @@ const HOUSE_TOPS2F = [5.08, 5.4, 4.34, 4.34, 4.3, 3.65, 4.12, 4.12];   // v5.24:
 let selfStandY = 0;   // v5.9: 自分が今立っている地面の高さ (学校の階の判定に使う)
 function inSchool(x, z) { return x > -29.8 && x < -24.2 && z > -29.0 && z < -18.0; }
 function inHouse(x, z) { return x > 0.5 && x < 11.5 && z > -24.5 && z < -13.5; }   // v5.22: 〈StarryHouse〉の中
-function w2MoundH(lx, lz) {   // v5.48: 遺跡の土饅頭 (迷宮の上にかぶさる草のドーム) の上面の高さ。中心 local(10,-35)・半径6.5・縦の半軸3.25・中心の高さ-0.5 → 頂上は2.75。上面が地表に出ていない所は -1
-  const dx = lx - 10, dz = lz + 35, r2 = dx * dx + dz * dz;
-  return r2 < 41.25 ? -0.5 + 0.5 * Math.sqrt(42.25 - r2) : -1;
+// v5.60: 遺跡の墳丘は前方後円墳に。後円部: 中心 local(10,-36.8)・半径5.3 / 前方部: x 5.8..14.2, z -36.8..-29.2 (南向き)。
+// 高さは輪郭の内側への距離 (inset) だけで決まる三段築成 (斜面0.55 + 平坦0.95 の繰り返し)。
+// GLB側の地形メッシュ (make_world2.py の kofun_h_b) と完全に同じ式。頂上は後円部 2.75 (旧ドームと同じ高さ)、前方部は 1.60。
+function kofunTerrace(d, top) {   // inset d → 三段築成の高さ
+  if (d <= 0) return 0;
+  const h1 = top / 3, h2 = top * 2 / 3;
+  if (d < 0.55) return h1 * d / 0.55;
+  if (d < 1.50) return h1;
+  if (d < 2.05) return h1 + (h2 - h1) * (d - 1.50) / 0.55;
+  if (d < 3.00) return h2;
+  if (d < 3.55) return h2 + (top - h2) * (d - 3.00) / 0.55;
+  return top;
+}
+function w2MoundH(lx, lz) {   // 前方後円墳の上面の高さ。墳丘の外は -1
+  const dc = 5.3 - Math.hypot(lx - 10, lz + 36.8);
+  const dr = Math.min(lx - 5.8, 14.2 - lx, lz + 36.8, -29.2 - lz);
+  let h = -1;
+  if (dc > 0) h = Math.max(h, kofunTerrace(dc, 2.75));
+  if (dr > 0) h = Math.max(h, kofunTerrace(dr, 1.60));
+  return h;
 }
 function groundHS(x, z) {
   // v5.9: 学校の中。階段は坂として登れる。階の判定は直前の高さ (階段からしか2階へ行けないので連続する)
@@ -1837,17 +1858,23 @@ const QUIZ = [
   { q: 'この冒険の世界で、最後に戦う相手は？', a: ['ゴーレム', 'ドラゴン', 'モーグリ'], ok: 0 },
 ];
 const BOSS_MODES = {   // 山頂ゴーレム戦 (interval=攻撃間隔秒 / dmg=ハート減少 / knock=ゲージ減少)
-  geki: { label: 'ゲキムズ', hp: 110, interval: 4.2, dmg: 2, knock: 40 },
-  chou: { label: '超ムズ', hp: 330, interval: 6.5, dmg: 1, knock: 40 },
-  maji: { label: 'マジムズ', hp: 75, interval: 1.7, dmg: 1, knock: 30 },
+  // v5.59: バフなしでは倒せない強さに HP だけ引き上げ (fightsim559 で調整: バフなしは全モード敗北、
+  // ゲキムズ=攻撃×2+魚2pt / マジムズ=攻撃×1.75+魚4pt / 超ムズ=攻撃×3+魚4pt でスマホ4タップ/秒でも勝利)
+  geki: { label: 'ゲキムズ', hp: 220, interval: 4.2, dmg: 2, knock: 40 },
+  chou: { label: '超ムズ', hp: 3000, interval: 6.5, dmg: 1, knock: 40 },
+  maji: { label: 'マジムズ', hp: 200, interval: 1.7, dmg: 1, knock: 30 },
 };
 let bossFight = null;   // {mode, label, hp, max, php, gauge, buff, nextIn, stomp, _php}
 const bossMeshes = [];
 let bossPivot = null, bossBase = null, bossEyeMat = null;
 const FISH_SPOT = { x: 594, z: 38 };   // 湖の東の岸の草地 (水際から2m)
+const CAMPFIRE = { x: 586, z: 41 };   // v5.58: 湖畔の焚き火 (ツリーハウスの南東の草地)。魚はここで焼いて食べる
+const BIG_TREE = { x: 642, z: 26 };   // v5.59: 南東エリアの巨樹 (湖の反対側)
+const SHRINE = { x: 640.7, z: 27.3 };   // v5.59: 巨樹の根元の祠。お参りで攻撃バフ +0.25 (30秒に1回)
 const FISH_TABLE = [['フナ', 40, false], ['コイ', 30, false], ['キンギョ', 18, false], ['ブルーギル', 9, false], ['星の魚', 3, true]];
 let fishState = null;   // {phase:'wait'|'bite', at, until}
-let advFish = { fishNormal: 0, fishRare: 0, buff: 0 };
+let advFish = { fishNormal: 0, fishRare: 0, buff: 0, hpPts: 0, heartsBonus: 0, healBonus: 0 };   // v5.59: buff=攻撃バフ倍率 (お参り・世話) / hpPts=体力バフpt (魚)
+let prayCdUntil = 0, careCdUntil = 0, careTarget = null;   // v5.59: お参り・世話のクールダウン (サーバー判定が正。ここは表示用) と世話の対象の動物
 const fishShadows = [];
 const animalMeshes = [];
 const animals = [];
@@ -2020,6 +2047,9 @@ const W2_BOXES = [ // v5.42: 冒険ワールドの障害物 (固定分 + Blender
   [556.8,577.2,41.0,43.5],
   [559.9,574.1,30.5,32.5],
   [559.9,574.1,43.5,45.5],
+  [585.55,586.45,40.55,41.45],   // v5.58: 湖畔の焚き火の石囲い
+  [641.0,643.0,25.0,27.0],   // v5.59: 南東の巨樹の幹
+  [640.2,641.2,26.85,27.75],   // v5.59: 巨樹の根元の祠 (石の台 0.95×0.8 に合わせた大きさ)
   [568.9,571.1,-38.1,-36.7],
   [598.5,598.8,3.05,3.35],
   [601.2,601.5,3.05,3.35],
@@ -2186,8 +2216,11 @@ const W2_BOXES = [ // v5.42: 冒険ワールドの障害物 (固定分 + Blender
 const W2_BOXES_DECK = [ // v5.42: ツリーハウスのデッキの上だけ効く障害物 (小屋)
   [578.35,580.55,31.4,33.5]
 ];
-const W2_BOXES_MOUND = [ // v5.48: 遺跡の土饅頭の当たり判定。W2_BOXES から分離し、乗っている時 (onMound) と飛行中は効かせない (上に降りて、そのまま上を歩けるように)
-  [604.0, 616.0, -41.0, -30.5]
+const W2_BOXES_MOUND = [ // v5.48: 遺跡の墳丘の当たり判定。W2_BOXES から分離し、乗っている時 (onMound) と飛行中は効かせない (上に降りて、そのまま上を歩けるように)。v5.60: 前方後円墳の輪郭に合わせた4箱 (後円部を3段の帯で近似 + 前方部)
+  [605.7, 614.3, -42.1, -39.9],   // 後円部の北の帯
+  [604.7, 615.3, -39.9, -33.7],   // 後円部の中央の帯 (いちばん幅が広い)
+  [605.7, 614.3, -33.7, -31.5],   // 後円部の南の帯
+  [605.8, 614.2, -36.8, -29.2]    // 前方部
 ];
 let onMound = false;   // v5.54: 遺跡の土饅頭の上に乗っている間 true
 function updateMoundLatch() {   // v5.54: 「乗っている」状態の保持。v5.48 の 0.3m 固定しきい値では、斜面の途中で床と箱の判定が同時に切り替わり、箱の内側にいるのに箱が効いて弾かれたり、二度と登れなくなったりした
@@ -2268,7 +2301,7 @@ function updateTumble(dt) {   // 山の中腹チェックを未クリアで越�
 // ---------------- v5.45: 洞窟の試練 ----------------
 function syncAdv(progress) {   // サーバーの進み具合を全部取り込む (魚・バフ・モード名つき)
   advServerProg = progress;
-  advFish = { fishNormal: progress.fishNormal | 0, fishRare: progress.fishRare | 0, buff: progress.buff || 0 };   // 魚とバフはリプレイ中も共有なので常に取り込む
+  advFish = { fishNormal: progress.fishNormal | 0, fishRare: progress.fishRare | 0, buff: progress.buff || 0, hpPts: progress.hpPts | 0, heartsBonus: progress.heartsBonus | 0, healBonus: progress.healBonus | 0 };   // 魚とバフはリプレイ中も共有なので常に取り込む (v5.59: 体力バフptと換算値も)
   if (replayMode) return;   // v5.49: リプレイ中はサーバーのクリア状態でローカル記録を上書きしない (試練の扉も開けない)
   advProg = progress;
   if (progress.cave) trialPassed = [true, true, true];   // クリア済みなら試練の扉は開いたまま
@@ -2374,24 +2407,38 @@ function updateTrialDoors(dt) {   // 通った扉は床に沈んで開く
 // ---------------- v5.45: 山頂ボス戦 ----------------
 function openBossPanel() {
   $('bossPanel').classList.remove('hidden');
-  $('bossBuff').textContent = advFish.buff > 0 ? '🐟 魚バフ待機中： 攻撃 ×' + advFish.buff + '（この戦いで使う）' : '🐟 湖で釣った魚を食べておくと、ボス戦の攻撃が上がる';
+  // v5.59: バフは2種類。攻撃=祠のお参り・動物の世話 / 体力=焚き火で焼いた魚。ゴーレムはバフなしでは倒せない
+  const atkLine = advFish.buff > 0
+    ? '⚔️ 攻撃バフ： ×' + advFish.buff + '（この戦いで使う）'
+    : '⚔️ 攻撃バフ： なし — 南東の巨樹の祠のお参り・動物の世話で貯まる';
+  const hpLine = advFish.hpPts > 0
+    ? '🔥 体力バフ： ' + advFish.hpPts + 'pt（ハート上限+' + advFish.heartsBonus + ' / 回復+' + advFish.healBonus + '）（この戦いで使う）'
+    : '🔥 体力バフ： なし — 湖で釣った魚を焚き火で焼いて食べると貯まる';
+  $('bossBuff').innerHTML = atkLine + '<br>' + hpLine + '<br>※ ゴーレムは強くなった！ バフなしでは倒せないよ';
 }
 function closeBossPanel() { $('bossPanel').classList.add('hidden'); }
 function bossEyesReset() { if (bossEyeMat) { bossEyeMat.emissive.setRGB(1.0, 0.72, 0.25); bossEyeMat.emissiveIntensity = 2.2; } }
 async function startBossFight(modeKey) {
   closeBossPanel();
   if (bossFight) return;
-  let buff = 1;
+  let buff = 1, heartsBonus = 0, healBonus = 0;
   try {
     const { data } = await apiAuth('/api/adv/fish', { action: 'consume' });
-    if (data) { if (data.buff > 0) buff = data.buff; if (data.progress) syncAdv(data.progress); }
+    if (data) {   // v5.59: consume は攻撃倍率と体力効果を返して両バフをリセットする
+      if (data.atkMult > 0) buff = data.atkMult; else if (data.buff > 0) buff = data.buff;
+      heartsBonus = data.heartsBonus | 0; healBonus = data.healBonus | 0;
+      if (data.progress) syncAdv(data.progress);
+    }
   } catch (e) {}
   const M = BOSS_MODES[modeKey];
-  bossFight = { mode: modeKey, label: M.label, hp: M.hp, max: M.hp, php: 5, gauge: 0, buff, nextIn: 1.4, stomp: 0, _php: -1 };
+  bossFight = { mode: modeKey, label: M.label, hp: M.hp, max: M.hp, php: 5 + heartsBonus, maxPhp: 5 + heartsBonus, healBonus, gauge: 0, buff, nextIn: 1.4, stomp: 0, _php: -1 };
   for (const k in keys) keys[k] = false;
-  $('fightTitle').textContent = '⚔️ ゴーレム戦（' + M.label + '）' + (buff > 1 ? ' 🐟×' + buff : '');
+  $('fightTitle').textContent = '⚔️ ゴーレム戦（' + M.label + '）' + (buff > 1 ? ' ⚔×' + buff : '') + (heartsBonus > 0 ? ' 💗+' + heartsBonus : '');
   $('fightPanel').classList.remove('hidden');
-  fightMsg(buff > 1 ? '🐟 魚バフで攻撃 ×' + buff + '！' : '「たたく！」を連打してゴーレムを倒そう！');
+  const bits = [];
+  if (buff > 1) bits.push('⚔️ 攻撃バフ ×' + buff);
+  if (heartsBonus > 0 || healBonus > 0) bits.push('🔥 体力バフ（ハート上限+' + heartsBonus + ' / 回復+' + healBonus + '）');
+  fightMsg(bits.length ? bits.join(' ＆ ') + '！' : '「たたく！」を連打してゴーレムを倒そう！');
   if (bossEyeMat) { bossEyeMat.emissive.setHex(0xff2a18); bossEyeMat.emissiveIntensity = 3.2; }
   fightRender();
 }
@@ -2401,14 +2448,15 @@ function fightRender() {
   if (!f) return;
   $('bossHp').style.width = Math.max(0, f.hp / f.max * 100) + '%';
   $('fightGauge').style.width = f.gauge + '%';
-  if (f._php !== f.php) { f._php = f.php; $('fightHearts').textContent = '💗'.repeat(Math.max(0, f.php)) + '🖤'.repeat(Math.max(0, 5 - f.php)); }
+  if (f._php !== f.php) { f._php = f.php; $('fightHearts').textContent = '💗'.repeat(Math.max(0, f.php)) + '🖤'.repeat(Math.max(0, f.maxPhp - f.php)); }   // v5.59: ハート上限は体力バフで増える
 }
+const FIGHT_TOUCH_BOOST = isTouch ? 1.6 : 1;   // v5.57: スマホは連打ペースが遅いぶん1タップを重くする (PCは1で従来どおり)
 function fightTap() {
   const f = bossFight;
   if (!f) return;
-  f.hp -= f.buff * (f.gauge >= 50 ? 1.5 : 1);   // ゲージが燃えている間は1.5倍
-  f.gauge = Math.min(100, f.gauge + 6);
-  if (f.gauge >= 100) { f.gauge = 25; if (f.php < 5) { f.php++; fightMsg('💗 ゲージ満タン！ ハート回復'); } }
+  f.hp -= f.buff * (f.gauge >= 50 ? 1.5 : 1) * FIGHT_TOUCH_BOOST;   // ゲージが燃えている間は1.5倍
+  f.gauge = Math.min(100, f.gauge + 6 * FIGHT_TOUCH_BOOST);
+  if (f.gauge >= 100) { f.gauge = 25; if (f.php < f.maxPhp) { f.php = Math.min(f.maxPhp, f.php + 1 + (f.healBonus | 0)); fightMsg('💗 ゲージ満タン！ ハート回復'); } }   // v5.59: 回復量は体力バフで増える
   if (f.hp <= 0) { winBoss(); return; }
   fightRender();
 }
@@ -2524,6 +2572,9 @@ function updateAnimals(dt, now) {   // 各クライアントが同じように�
     const gy = groundH(p.x + 600, p.z);
     let hop = 0;
     if (a.wait <= 0) hop = a.rabbit ? Math.abs(Math.sin(now * 0.011 + a.phase)) * 0.16 : Math.sin(now * 0.006 + a.phase) * 0.02;
+    const cared = now < a.careUntil;   // v5.59: 世話した子はハートを出して嬉しそうに跳ねる
+    if (a.heart) a.heart.visible = cared;
+    if (cared) hop += Math.abs(Math.sin(now * 0.014 + a.phase)) * 0.10;
     p.y = gy + a.offY + hop;
   }
 }
@@ -2645,6 +2696,16 @@ function updateMinions(dt, now) {   // 0.7秒前の自分の軌跡をたどら�
 }
 
 // ---------------- v5.45: ワールド2の小物セットアップ ----------------
+let _heartTex = null;
+function heartTexture() {   // v5.59: 世話した動物の頭上に出すハート (キャンバスに絵文字を描く)
+  if (_heartTex) return _heartTex;
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+  const cx2 = cv.getContext('2d');
+  cx2.font = '44px serif'; cx2.textAlign = 'center'; cx2.textBaseline = 'middle';
+  cx2.fillText('💗', 32, 34);
+  _heartTex = new THREE.CanvasTexture(cv);
+  return _heartTex;
+}
 function setupWorld2Props(s) {   // ゴーレム・動物のピボット化と魚の影 (loadWorld2 から呼ばれる)
   s.updateMatrixWorld(true);
   if (bossMeshes.length) {
@@ -2665,7 +2726,12 @@ function setupWorld2Props(s) {   // ゴーレム・動物のピボット化と�
     pivot.position.set(c.x - 600, c.y, c.z);
     s.add(pivot);
     pivot.attach(o);
-    animals.push({ pivot, home: { x: pivot.position.x, z: pivot.position.z }, offY: c.y - bb.min.y, rabbit: isR, radius: isR ? 5 : 7, speed: isR ? 0.75 : 0.55, tx: pivot.position.x, tz: pivot.position.z, wait: Math.random() * 3, heading: Math.random() * 6.28, phase: Math.random() * 6.28 });
+    const heart = new THREE.Sprite(new THREE.SpriteMaterial({ map: heartTexture(), transparent: true, depthWrite: false }));
+    heart.scale.set(0.34, 0.34, 1);
+    heart.position.y = (bb.max.y - c.y) + 0.32;
+    heart.visible = false;
+    pivot.add(heart);
+    animals.push({ pivot, home: { x: pivot.position.x, z: pivot.position.z }, offY: c.y - bb.min.y, rabbit: isR, radius: isR ? 5 : 7, speed: isR ? 0.75 : 0.55, tx: pivot.position.x, tz: pivot.position.z, wait: Math.random() * 3, heading: Math.random() * 6.28, phase: Math.random() * 6.28, careUntil: 0, heart });   // v5.59: careUntil=世話済みマークの期限 / heart=世話のハート
   }
   const fishGeo = new THREE.CircleGeometry(0.3, 20);
   const fishMat = new THREE.MeshBasicMaterial({ color: 0x06222e, transparent: true, opacity: 0.5, depthWrite: false });
@@ -2677,6 +2743,145 @@ function setupWorld2Props(s) {   // ゴーレム・動物のピボット化と�
     s.add(m);
     fishShadows.push(f);
   }
+  buildCampfire(s);   // v5.58: 湖畔の焚き火
+  buildShrine(s);   // v5.59: 南東の巨樹と祠
+}
+
+// ---------------- v5.58: 湖畔の焚き火 (GLBに入れず小物と同じく部品で組む) ----------------
+let campfire = null;   // { flames: [Mesh...], glow: Sprite }
+function buildCampfire(s) {
+  const g = new THREE.Group();
+  g.position.set(CAMPFIRE.x - 600, 0, CAMPFIRE.z);   // ワールド2シーン内の座標は x-600
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x8a8d90, roughness: 0.95 });
+  const logMat = new THREE.MeshStandardMaterial({ color: 0x6e4a2a, roughness: 0.9 });
+  const ash = new THREE.Mesh(new THREE.CircleGeometry(0.52, 20), new THREE.MeshStandardMaterial({ color: 0x3d3833, roughness: 1 }));
+  ash.rotation.x = -Math.PI / 2; ash.position.y = 0.02; g.add(ash);
+  for (let i = 0; i < 9; i++) {   // 石囲い
+    const a = i / 9 * Math.PI * 2;
+    const st = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.13, 0.14), stoneMat);
+    st.position.set(Math.cos(a) * 0.44, 0.06, Math.sin(a) * 0.44);
+    st.rotation.y = -a;
+    g.add(st);
+  }
+  for (let i = 0; i < 3; i++) {   // 薪 (井桁っぽく斜めに)
+    const a = i * Math.PI / 3 + 0.4;
+    const log = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.62, 7), logMat);
+    log.rotation.set(Math.PI / 2.4, 0, a);
+    log.position.y = 0.09;
+    g.add(log);
+  }
+  const flames = [];
+  const flameCols = [0xff6a1f, 0xff9d2e, 0xffd23e];
+  const flameGeo = new THREE.ConeGeometry(1, 1, 8);
+  for (let i = 0; i < 3; i++) {   // 炎は発光色の円錐を重ねる (穏やかな焚き火。ライトは足さない)
+    const fm = new THREE.MeshBasicMaterial({ color: flameCols[i], transparent: true, opacity: 0.85 - i * 0.12 });
+    const f = new THREE.Mesh(flameGeo, fm);
+    const R = 0.20 - i * 0.055, H = 0.52 - i * 0.10;
+    f.scale.set(R, H, R);
+    f.position.y = 0.10 + H / 2;
+    f.userData.base = { R, H, ph: i * 2.1 };
+    g.add(f);
+    flames.push(f);
+  }
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64;   // 炎のほのかな光 (スプライト)
+  const cx2 = cv.getContext('2d');
+  const grad = cx2.createRadialGradient(32, 32, 2, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(255,170,60,0.55)'); grad.addColorStop(1, 'rgba(255,120,30,0)');
+  cx2.fillStyle = grad; cx2.fillRect(0, 0, 64, 64);
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false }));
+  glow.scale.set(1.9, 1.5, 1);
+  glow.position.y = 0.45;
+  g.add(glow);
+  s.add(g);
+  campfire = { flames, glow };
+}
+// ---------------- v5.59: 南東の巨樹と祠 (GLBに入れず部品で組む。お参りで攻撃バフ) ----------------
+let shrineStar = null;   // { star: Mesh, glow: Sprite }
+function buildShrine(s) {
+  const g = new THREE.Group();
+  g.position.set(BIG_TREE.x - 600, 0, BIG_TREE.z);   // ワールド2シーン内の座標は x-600
+  const barkMat = new THREE.MeshStandardMaterial({ color: 0x5d4630, roughness: 1 });
+  const barkDark = new THREE.MeshStandardMaterial({ color: 0x4a3826, roughness: 1 });
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0x2e5d33, roughness: 0.95 });
+  const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x386b3a, roughness: 0.95 });
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.35, 9, 10), barkMat);   // 巨樹の幹 (上に細く)
+  trunk.position.y = 4.5;
+  g.add(trunk);
+  for (let i = 0; i < 5; i++) {   // 根の張り出し
+    const a = i / 5 * Math.PI * 2 + 0.5;
+    const root = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.30, 1.7, 6), barkDark);
+    root.position.set(Math.cos(a) * 1.15, 0.35, Math.sin(a) * 1.15);
+    root.rotation.set(Math.sin(a) * 0.7, 0, -Math.cos(a) * 0.7);
+    g.add(root);
+  }
+  const blobs = [   // 樹冠 (大きな葉の球を 8〜11m に重ねる)
+    [0, 9.6, 0, 3.1], [-2.2, 8.6, 0.8, 2.3], [2.3, 8.9, -0.6, 2.4], [0.6, 10.8, 1.9, 2.2],
+    [-1.2, 10.5, -1.9, 2.1], [1.8, 8.2, 2.1, 1.8],
+  ];
+  blobs.forEach((b, i) => {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(b[3], 10, 8), i % 2 ? leafMat2 : leafMat);
+    m.position.set(b[0], b[1], b[2]);
+    m.scale.y = 0.82;
+    g.add(m);
+  });
+  // 祠 (ほこら): 巨樹の南西の根元に小さく。石の台 + 木の箱 + 切妻屋根 + 中の金の星
+  const sh = new THREE.Group();
+  sh.position.set(SHRINE.x - BIG_TREE.x, 0, SHRINE.z - BIG_TREE.z);
+  sh.rotation.y = Math.PI * 0.78;   // 開口を南西 (近づく側) へ向ける
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x8a8d90, roughness: 0.95 });
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0x7a5a36, roughness: 0.9 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: 0x54402a, roughness: 0.95 });
+  const base = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.22, 0.8), stoneMat);
+  base.position.y = 0.11; sh.add(base);
+  const box = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.52, 0.5), woodMat);
+  box.position.y = 0.48; sh.add(box);
+  for (const sx of [-0.36, 0.36]) {   // 屋根を支える小さな柱
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.62, 0.07), woodMat);
+    p.position.set(sx, 0.53, 0.28); sh.add(p);
+  }
+  for (const sz of [-1, 1]) {   // 切妻屋根 (2枚の板を斜めに)
+    const r = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.05, 0.48), roofMat);
+    r.position.set(0, 0.88, sz * 0.19);
+    r.rotation.x = sz * 0.62;
+    sh.add(r);
+  }
+  const star = new THREE.Mesh(minionStarGeo(0.16, 0.075), new THREE.MeshStandardMaterial({ color: 0xffc93c, emissive: 0xff9d1c, emissiveIntensity: 1.6, roughness: 0.4 }));
+  star.position.set(0, 0.52, 0.10);
+  sh.add(star);
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64;   // 星のほのかな光 (焚き火と同じ作り方)
+  const cx2 = cv.getContext('2d');
+  const grad = cx2.createRadialGradient(32, 32, 2, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(255,205,80,0.55)'); grad.addColorStop(1, 'rgba(255,170,40,0)');
+  cx2.fillStyle = grad; cx2.fillRect(0, 0, 64, 64);
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false }));
+  glow.scale.set(1.15, 1.15, 1);
+  glow.position.set(0, 0.55, 0.12);
+  sh.add(glow);
+  g.add(sh);
+  s.add(g);
+  shrineStar = { star, glow };
+}
+function updateShrine(now) {   // 祠の星の明滅 (穏やかに)
+  if (!shrineStar) return;
+  const t = now * 0.001;
+  shrineStar.star.rotation.y = t * 0.7;
+  shrineStar.star.material.emissiveIntensity = 1.45 + Math.sin(t * 2.2) * 0.35;
+  shrineStar.glow.material.opacity = 0.8 + Math.sin(t * 2.2) * 0.12;
+}
+
+function updateCampfire(now) {   // 炎のゆらぎ (小さく穏やかに)
+  if (!campfire) return;
+  const t = now * 0.001;
+  for (const f of campfire.flames) {
+    const b = f.userData.base;
+    const w = Math.sin(t * 5.1 + b.ph) * 0.10 + Math.sin(t * 8.7 + b.ph * 2.0) * 0.05;
+    f.scale.set(b.R * (1 - w * 0.6), b.H * (1 + w), b.R * (1 - w * 0.6));
+    f.position.x = Math.sin(t * 3.3 + b.ph) * 0.018;
+    f.position.z = Math.cos(t * 2.9 + b.ph) * 0.018;
+  }
+  campfire.glow.material.opacity = 0.85 + Math.sin(t * 5.1) * 0.08 + Math.sin(t * 11.3) * 0.04;
+  const gk = 1 + Math.sin(t * 4.3) * 0.06;
+  campfire.glow.scale.set(1.9 * gk, 1.5 * gk, 1);
 }
 
 const keys = {};
@@ -2743,13 +2948,50 @@ function setupTouchControls() {
   addEventListener('pointerup', () => { dragging = false; });
   // タッチ視点ドラッグ (スティック以外)
   let lookId = null, lx = 0, ly = 0;
+  // v5.56: スマホの2本指ピンチでズーム (PCのホイールと同じ camZoom を同じ 0.3〜3.2 倍で変える。広げる=カメラが引く、狭める=寄る)
+  // Pointer Events でキャンバスに触れた指だけを数えるので、ボタンやパネルやスティックに触れた指は混ざらない。
+  // ピンチ中は pinchActive で下の touch 視点ドラッグを止め、指が1本に戻ったら lookRebase で残った指を
+  // 新しい基準に取り直して、視点が飛ばないようにする
+  const pinchPtrs = new Map();   // pointerId -> {x, y}
+  let pinchDist = 0, pinchActive = false, lookRebase = false;
+  const pinchPairDist = () => { const p = [...pinchPtrs.values()]; return Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y); };
+  cv.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'touch' || !inRoom) return;
+    pinchPtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinchPtrs.size === 2) { pinchActive = true; pinchDist = pinchPairDist(); }
+  });
+  cv.addEventListener('pointermove', e => {
+    if (e.pointerType !== 'touch' || !pinchPtrs.has(e.pointerId)) return;
+    pinchPtrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (!pinchActive || pinchPtrs.size !== 2 || !inRoom) return;
+    const d = pinchPairDist();
+    if (pinchDist > 0 && d > 0) {
+      camZoom = Math.max(0.3, Math.min(3.2, camZoom * (d / pinchDist)));
+      if (!thirdPerson && camera) { camera.fov = Math.max(18, Math.min(100, 66 * camZoom)); camera.updateProjectionMatrix(); }
+    }
+    pinchDist = d;
+  });
+  const pinchEnd = e => {
+    if (e.pointerType !== 'touch' || !pinchPtrs.has(e.pointerId)) return;
+    pinchPtrs.delete(e.pointerId);
+    if (pinchActive && pinchPtrs.size < 2) {
+      pinchActive = false; pinchDist = 0;
+      lookId = null; lookRebase = true;   // 残った指は次の touchmove で基準を取り直す
+    } else if (pinchActive && pinchPtrs.size === 2) {
+      pinchDist = pinchPairDist();   // 3本目が離れて2本に戻ったら距離を取り直す (ズームの飛び防止)
+    }
+  };
+  cv.addEventListener('pointerup', pinchEnd);
+  cv.addEventListener('pointercancel', pinchEnd);
+  addEventListener('blur', () => { pinchPtrs.clear(); pinchActive = false; pinchDist = 0; lookId = null; lookRebase = true; });
   cv.addEventListener('touchstart', e => {
     for (const t of e.changedTouches) {
-      if (lookId === null) { lookId = t.identifier; lx = t.clientX; ly = t.clientY; }
+      if (lookId === null) { lookId = t.identifier; lx = t.clientX; ly = t.clientY; lookRebase = false; }
     }
   }, { passive: true });
   cv.addEventListener('touchmove', e => {
     for (const t of e.changedTouches) {
+      if (pinchActive) continue;   // v5.56: ピンチ中は視点ドラッグをしない (カメラが回ってしまわないように)
       if (t.identifier === lookId) {
         if (thirdPerson) camOrbit -= (t.clientX - lx) * 0.006;   // v5.35: 三人称の横ドラッグはカメラだけ回す
         else yaw -= (t.clientX - lx) * 0.006;
@@ -2757,11 +2999,14 @@ function setupTouchControls() {
         pitch = Math.max(-1.1, Math.min(1.1, pitch));
         lx = t.clientX; ly = t.clientY;
         lastDragAt = performance.now();   // v4.9: 気球の自動回転を止める合図
+      } else if (lookRebase) {   // v5.56: ピンチが終わって残った指を、その場の位置で新しい基準に取り直す
+        lookId = t.identifier; lx = t.clientX; ly = t.clientY; lookRebase = false;
       }
     }
   }, { passive: true });
   cv.addEventListener('touchend', e => {
     for (const t of e.changedTouches) if (t.identifier === lookId) lookId = null;
+    if (e.touches.length === 0) lookRebase = false;   // v5.56: 指が全部離れたら取り直し待ちも終わり
   });
   stick.addEventListener('touchstart', e => {
     const t = e.changedTouches[0]; stickId = t.identifier; e.preventDefault();
@@ -3231,7 +3476,7 @@ function renderLoop() {
     }
   }
   updateMinions(dt, now);   // v5.45: 相棒ミニオンの追従
-  if (world2Loaded) { updateTrialDoors(dt); updateAnimals(dt, now); updateFishShadows(now); updateBossVisual(now); tickMazeHint(now); }   // v5.45 (v5.54: 迷宮ヒントの星も)
+  if (world2Loaded) { updateTrialDoors(dt); updateAnimals(dt, now); updateFishShadows(now); updateBossVisual(now); tickMazeHint(now); updateCampfire(now); updateShrine(now); }   // v5.45 (v5.54: 迷宮ヒントの星も / v5.58: 焚き火の炎 / v5.59: 祠の星)
   // v5.13: 怪鳥のアニメーション (止まり木で待つ / 自分が飛行 / 他の人が飛行)
   for (let bi = 0; bi < 3; bi++) {
     const B = birdG[bi];
@@ -3745,7 +3990,7 @@ $('boardInput').addEventListener('keydown', e => {
   else if (e.key === 'Escape') $('boardInput').blur();
 });
 setInterval(() => {
-  if (!inRoom) { $('boardBtn').classList.add('hidden'); $('fwBtn').classList.add('hidden'); $('craneBtn').classList.add('hidden'); $('rideBtn').classList.add('hidden'); $('balBtn').classList.add('hidden'); $('bathBtn').classList.add('hidden'); $('birdBtn').classList.add('hidden'); $('flyPad').classList.add('hidden'); $('wingBtn').classList.add('hidden'); $('wingPad').classList.add('hidden'); $('milkBtn').classList.add('hidden'); $('mofuBtn').classList.add('hidden'); $('hugBtn').classList.add('hidden'); $('chuBtn').classList.add('hidden'); $('gateBtn').classList.add('hidden'); $('mazeBtn').classList.add('hidden'); $('hintBtn').classList.add('hidden'); $('treeBtn').classList.add('hidden'); $('stoneBtn').classList.add('hidden'); $('fishBtn').classList.add('hidden'); $('fishEatBtn').classList.add('hidden'); return; }
+  if (!inRoom) { $('boardBtn').classList.add('hidden'); $('fwBtn').classList.add('hidden'); $('craneBtn').classList.add('hidden'); $('rideBtn').classList.add('hidden'); $('balBtn').classList.add('hidden'); $('bathBtn').classList.add('hidden'); $('birdBtn').classList.add('hidden'); $('flyPad').classList.add('hidden'); $('wingBtn').classList.add('hidden'); $('wingPad').classList.add('hidden'); $('milkBtn').classList.add('hidden'); $('mofuBtn').classList.add('hidden'); $('hugBtn').classList.add('hidden'); $('chuBtn').classList.add('hidden'); $('gateBtn').classList.add('hidden'); $('mazeBtn').classList.add('hidden'); $('hintBtn').classList.add('hidden'); $('treeBtn').classList.add('hidden'); $('stoneBtn').classList.add('hidden'); $('fishBtn').classList.add('hidden'); $('fishEatBtn').classList.add('hidden'); $('prayBtn').classList.add('hidden'); $('careBtn').classList.add('hidden'); return; }
   const d = Math.hypot(pos.x - BOARD_POS.x, pos.z - BOARD_POS.z);
   $('boardBtn').classList.toggle('hidden', d > 2.6 || flyBird >= 0 || wingMode);   // v5.38: 翼で飛行中は出さない (翼パッドとかぶる)
   const df = Math.hypot(pos.x - FW_POS.x, pos.z - FW_POS.z);
@@ -3804,7 +4049,7 @@ setInterval(() => {
   if (!inW2()) {
     gb.textContent = '🌀 ゲートに入る';
     gb.classList.toggle('hidden', Math.hypot(pos.x - GATE_TOWN.x, pos.z - GATE_TOWN.z) > 3.2 || wingMode || flyBird >= 0 || ride || balloonRide || bathing || craneOpen);
-    $('mazeBtn').classList.add('hidden'); $('hintBtn').classList.add('hidden'); $('treeBtn').classList.add('hidden'); $('stoneBtn').classList.add('hidden'); $('fishBtn').classList.add('hidden'); $('fishEatBtn').classList.add('hidden');
+    $('mazeBtn').classList.add('hidden'); $('hintBtn').classList.add('hidden'); $('treeBtn').classList.add('hidden'); $('stoneBtn').classList.add('hidden'); $('fishBtn').classList.add('hidden'); $('fishEatBtn').classList.add('hidden'); $('prayBtn').classList.add('hidden'); $('careBtn').classList.add('hidden');
     if (quizOpen) closeQuiz(); if (fishState) fishState = null;   // v5.45: 町にいる間は試練と釣りを畳む
   } else {
     gb.textContent = '🌀 町へもどる';
@@ -3845,9 +4090,25 @@ setInterval(() => {
     $('fishBtn').classList.toggle('hidden', !nearFish || wingMode || bossFight || quizOpen || flyBird >= 0);
     const stock = advFish.fishNormal + advFish.fishRare;
     const eb = $('fishEatBtn');
-    eb.textContent = '🐟 魚を食べる（' + stock + '匹）';
-    eb.classList.toggle('hidden', !(nearFish && stock > 0 && !fishState) || wingMode || bossFight || quizOpen);
+    eb.textContent = '🔥 焼いて食べる（' + stock + '匹）';
+    const nearFire = Math.hypot(pos.x - CAMPFIRE.x, pos.z - CAMPFIRE.z) < 2.6;   // v5.58: 食べるのは焚き火のそばだけ
+    eb.classList.toggle('hidden', !(nearFire && stock > 0 && !fishState) || wingMode || bossFight || quizOpen);
     if (fishState && !nearFish) { fishState = null; fishBtnRender(); }
+    // v5.59: 祠のお参り (攻撃バフ)。クールダウン中は残り秒数をボタンに出す
+    const pb = $('prayBtn');
+    const nearShrine = Math.hypot(pos.x - SHRINE.x, pos.z - SHRINE.z) < 2.6;
+    const prayLeft = Math.ceil((prayCdUntil - Date.now()) / 1000);
+    pb.textContent = prayLeft > 0 ? '⛩ お参りする（あと' + prayLeft + '秒）' : '⛩ お参りする';
+    pb.classList.toggle('hidden', !nearShrine || wingMode || bossFight || quizOpen);
+    // v5.59: 動物の世話 (攻撃バフ)。一番近い世話できる子が 2m 以内にいる時だけ
+    careTarget = null;
+    let careD = 2.0;
+    for (const a of animals) {
+      if (performance.now() < a.careUntil) continue;
+      const d = Math.hypot(pos.x - (a.pivot.position.x + 600), pos.z - a.pivot.position.z);
+      if (d < careD) { careD = d; careTarget = a; }
+    }
+    $('careBtn').classList.toggle('hidden', !careTarget || wingMode || bossFight || quizOpen);
   }
 }, 300);
 
@@ -4076,9 +4337,44 @@ $('fishBtn').onclick = () => {
 $('fishEatBtn').onclick = async () => {
   try {
     const { data } = await apiAuth('/api/adv/fish', { action: 'eat' });
-    if (data && data.progress) { syncAdv(data.progress); dollToast('🐟 魚を食べた！ 次のボス戦は攻撃 ×' + advFish.buff); }
+    if (data && data.progress) {
+      syncAdv(data.progress);
+      // v5.59: 魚は体力バフ (ptが貯まる。2ptでハート上限+1、4ptで回復+1)
+      const eff = '体力バフ ' + advFish.hpPts + 'pt（ハート上限+' + advFish.heartsBonus + ' / 回復+' + advFish.healBonus + '）';
+      dollToast(data.ate === 'rare' ? '🔥 星の魚を焼いて食べた！ ' + eff : '🔥 魚を焼いて食べた！ ' + eff);
+    }
     else dollToast('魚を持っていないみたい');
   } catch (e) { dollToast('魚を持っていないみたい'); }
+};
+// v5.59: 祠のお参りと動物の世話 (どちらも攻撃バフ +0.25。間隔はサーバーが判定する)
+$('prayBtn').onclick = async () => {
+  const left = Math.ceil((prayCdUntil - Date.now()) / 1000);
+  if (left > 0) { dollToast('⛩ まだお参りできない（あと' + left + '秒）'); return; }
+  try {
+    const { status, data } = await apiAuth('/api/adv/pray', {});
+    if (status === 429 && data && data.retryAfterSec) { prayCdUntil = Date.now() + data.retryAfterSec * 1000; dollToast('⛩ まだお参りできない（あと' + data.retryAfterSec + '秒）'); return; }
+    if (data && data.progress) {
+      syncAdv(data.progress);
+      prayCdUntil = Date.now() + 30000;
+      dollToast('⛩ お参りした！ 攻撃バフ ×' + advFish.buff);
+    }
+  } catch (e) { dollToast('失敗しました'); }
+};
+$('careBtn').onclick = async () => {
+  const a = careTarget;
+  if (!a) return;
+  const left = Math.ceil((careCdUntil - Date.now()) / 1000);
+  if (left > 0) { dollToast('🐾 少し休んでからね（あと' + left + '秒）'); return; }
+  try {
+    const { status, data } = await apiAuth('/api/adv/care', {});
+    if (status === 429 && data && data.retryAfterSec) { careCdUntil = Date.now() + data.retryAfterSec * 1000; dollToast('🐾 少し休んでからね（あと' + data.retryAfterSec + '秒）'); return; }
+    if (data && data.progress) {
+      syncAdv(data.progress);
+      careCdUntil = Date.now() + 20000;
+      a.careUntil = performance.now() + 3 * 60 * 1000;   // その子は3分お休み (ハート表示)
+      dollToast('🐾 世話をした！ 攻撃バフ ×' + advFish.buff);
+    }
+  } catch (e) { dollToast('失敗しました'); }
 };
 for (const [bid, k] of [['wingU', 'u'], ['wingD', 'd']]) {
   const b = $(bid);
