@@ -1,4 +1,5 @@
 // StarryApa みんなで歩けるお店 (Render用スタンドアロン版) v5.16
+// v5.39: 冒険の仕様変更3点。(1) 湧き水 /api/adv/drink を追加 (巨樹エリアの窪地の水を飲むと攻撃バフ +0.5、クールダウン180秒。お参り・世話と同じ buff に貯まり、ボス戦開始の consume で一緒に使われる)。(2) 制覇ボーナスを訂正: 初回制覇 +300pt (adv_clear)、リプレイ制覇 +100pt (adv_replay)。(3) 洞窟と迷宮は順不同に: /api/adv/replay-stage の「迷宮は洞窟の後」チェックを撤廃 (本編 /api/adv/touch は元々順番なし)。山頂ボス (本編・リプレイ) が両方の石を要求するのは従来どおり。
 // v5.38: リプレイ (ニューゲーム) の進行もサーバー保存に。adv_progress に rp_cave / rp_maze / rp_summit を追加し、リプレイ中の各ステージクリアは /api/adv/replay-stage (石) と /api/adv/replay-boss (山頂ボス) で即保存する (順番もサーバーで強制: 迷宮は洞窟の後、山頂は両方の後)。本編の cave/maze/summit/cleared/mode には一切触らない。/api/adv/replay-reset で保存済みリプレイを消して最初から。/api/adv/replay-clear は rp 3つが揃った時だけ +20pt を払い、支払いと同時に rp を空に戻す (二重払い防止: 揃っていない呼び出しは 400)。
 // v5.37: バフの役割分担。攻撃バフ (buff) は南東の巨樹の祠のお参り /api/adv/pray (+0.25、30秒クールダウン) と動物の世話 /api/adv/care (+0.25、20秒クールダウン) だけで貯まる。魚は体力バフに変わり、eat で hpPts (通常 +1pt / レア +3pt、上限なし) が貯まる (効果: ハート上限 +floor(pts/2) / ゲージ満タンの回復量 +floor(pts/4))。consume は攻撃倍率と体力効果を返して両方リセットする。※旧仕様で魚から貯めた buff が残っている人は、それが一度だけ攻撃ボーナスとして読まれる (v5.36 の開示と同じ扱い。移行コードは入れない)。
 // v5.36: 魚バフの累積化。魚は湖畔の焚き火で焼いて食べる (クライアント側) ことにし、eat 1回で1匹ずつ (通常→レアの順) 食べて、バフが上乗せで貯まる (通常 +0.25 / レア +1.0、上限なし)。内部の buff は「ボーナス分」(0=なし) を保存し、API で返す時は合計倍率 (1+ボーナス) に直して小数2桁に丸める。消費 (ボス戦開始で全部使う) は従来どおり。
@@ -188,8 +189,8 @@ const POINT_RULES = {
   board:     { pts: 3,  cap: 5 },
   bath:      { pts: 2,  cap: 3 },
   milk:      { pts: 3,  cap: 5 },
-  adv_clear: { pts: 100, cap: 1 },   // v5.35: 冒険制覇ボーナス。呼ばれるのは cleared の false→true 遷移時だけなので一生に1回。cap は二重付与への保険
-  adv_replay: { pts: 20, cap: Infinity }   // v5.35: リプレイ制覇ボーナス。日次上限なし (リプレイ自体が解放者限定なのでインフレの心配なし)
+  adv_clear: { pts: 300, cap: 1 },   // v5.35: 冒険制覇ボーナス。呼ばれるのは cleared の false→true 遷移時だけなので一生に1回。cap は二重付与への保険。v5.39: 100→300 に訂正
+  adv_replay: { pts: 100, cap: Infinity }   // v5.35: リプレイ制覇ボーナス。日次上限なし (リプレイ自体が解放者限定なのでインフレの心配なし)。v5.39: 20→100 に訂正
 };
 const pointsMem = new Map();   // フォールバック用: loginId -> pts
 const dailyMem = new Map();    // フォールバック用: loginId|day|kind -> cnt
@@ -670,7 +671,7 @@ async function saveAdvProg(key, prog) {
   }
 }
 
-// v5.35: 進捗保存の共通処理。cleared が false→true に遷移した時だけ制覇ボーナス +100pt を
+// v5.35: 進捗保存の共通処理。cleared が false→true に遷移した時だけ制覇ボーナス +300pt を (v5.39 で訂正)
 // 付与し、付与量を返す (遷移でない / 付与されなかった場合は 0)。cleared は true から
 // false に戻る経路が無いので、付与は各プレイヤー一生に1回だけ起きる。
 async function saveAdvProgAward(key, prog, wasCleared) {
@@ -725,7 +726,7 @@ async function apiAdvBoss(body, res) {
 
 // v5.38: リプレイ (ニューゲーム) の進行保存。本編の記録 (cave/maze/summit/cleared/mode)
 // には一切触らず、rp* だけを読み書きする。対象は本編制覇済みの人だけ (未制覇は 400)。
-// 順番も本編と同じく強制する: 迷宮は洞窟の後、山頂ボスは洞窟+迷宮の後。
+// v5.39: 洞窟と迷宮は順不同 (どちらを先にクリアしてもよい)。山頂ボスは洞窟+迷宮の後、は従来どおり。
 async function apiAdvReplayStage(body, res) {   // 石のステージ (洞窟・迷宮) のクリア保存
   const a = authOf(body);
   if (!a) return sendJson(res, 401, { authFailed: true });
@@ -734,8 +735,7 @@ async function apiAdvReplayStage(body, res) {   // 石のステージ (洞窟・
   const key = a.loginId.toLowerCase();
   const prog = { ...advProgressOf(key) };
   if (!prog.cleared) return sendJson(res, 400, { error: 'まだ制覇していません' });
-  if (stone === 'maze' && !prog.rpCave) return sendJson(res, 400, { error: 'リプレイの洞窟がまだです' });
-  if (stone === 'cave') prog.rpCave = true; else prog.rpMaze = true;
+  if (stone === 'cave') prog.rpCave = true; else prog.rpMaze = true;   // v5.39: 順不同 (迷宮が先でもよい)
   await saveAdvProg(key, prog);
   return sendJson(res, 200, { ok: true, progress: pubAdvProg(prog) });
 }
@@ -764,7 +764,7 @@ async function apiAdvReplayReset(body, res) {   // 保存済みリプレイを�
   return sendJson(res, 200, { ok: true, progress: pubAdvProg(prog) });
 }
 
-// v5.35: リプレイ (ニューゲーム) 制覇のごほうび +20pt。本編の制覇記録がある人だけが対象で、
+// v5.35: リプレイ (ニューゲーム) 制覇のごほうび +100pt (v5.39 で 20→100 に訂正)。本編の制覇記録がある人だけが対象で、
 // 未制覇の人が呼んでも何も起きない。
 // v5.38: 支払いは rp 3つが全部揃った時だけ (揃っていない呼び出しは 400)。支払いと同時に
 // rp を空に戻すので、次の周回はまっさらから始まり、二重払いも起きない (日次上限なし)。
@@ -821,28 +821,38 @@ async function apiAdvFish(body, res) {
 
 // v5.37: 攻撃バフの入手先。お参り (祠) と動物の世話はどちらも +0.25、クールダウンは
 // プレイヤーごと・種類ごとにサーバーで数える (メモリ内。再起動でリセットされるのは許容)。
+// v5.39: 湧き水 (drink) を追加。巨樹エリアの窪地の水を飲むと +0.5、クールダウン180秒。
+// 3種とも同じ buff に貯まり、ボス戦開始の consume でまとめて使われる。
 const PRAY_COOLDOWN_MS = 30000;
 const CARE_COOLDOWN_MS = 20000;
+const DRINK_COOLDOWN_MS = 180000;
 const prayAt = new Map();   // loginId -> 最後にお参りした時刻
 const careAt = new Map();   // loginId -> 最後に世話した時刻
+const drinkAt = new Map();   // loginId -> 最後に湧き水を飲んだ時刻
+const BUFF_GAINS = {
+  pray:  { table: prayAt,  cd: PRAY_COOLDOWN_MS,  gain: 0.25 },
+  care:  { table: careAt,  cd: CARE_COOLDOWN_MS,  gain: 0.25 },
+  drink: { table: drinkAt, cd: DRINK_COOLDOWN_MS, gain: 0.5 }
+};
 async function advBuffGain(body, res, kind) {
   const a = authOf(body);
   if (!a) return sendJson(res, 401, { authFailed: true });
   const key = a.loginId.toLowerCase();
-  const isPray = kind === 'pray';
-  const table = isPray ? prayAt : careAt;
-  const cd = isPray ? PRAY_COOLDOWN_MS : CARE_COOLDOWN_MS;
+  const cfg = BUFF_GAINS[kind];
+  const table = cfg.table;
+  const cd = cfg.cd;
   const now = Date.now();
   const left = cd - (now - (table.get(key) || 0));
   if (left > 0) return sendJson(res, 429, { error: 'cooldown', retryAfterSec: Math.ceil(left / 1000) });
   table.set(key, now);
   const prog = { ...advProgressOf(key) };
-  prog.buff = Math.round(((prog.buff || 0) + 0.25) * 100) / 100;
+  prog.buff = Math.round(((prog.buff || 0) + cfg.gain) * 100) / 100;
   await saveAdvProg(key, prog);
   return sendJson(res, 200, { ok: true, buff: buffMult(prog.buff), progress: pubAdvProg(prog) });
 }
 async function apiAdvPray(body, res) { return advBuffGain(body, res, 'pray'); }
 async function apiAdvCare(body, res) { return advBuffGain(body, res, 'care'); }
+async function apiAdvDrink(body, res) { return advBuffGain(body, res, 'drink'); }
 
 async function apiPointsAll(body, res) {
   const a = authOf(body);
@@ -872,7 +882,7 @@ const API = {
   '/api/points/me': apiPointsMe,
   '/api/points/all': apiPointsAll, '/api/avatar/set': apiAvatarSet, '/api/doll/grant': apiDollGrant, '/api/wings/grant': apiWingsGrant,
   '/api/adv/grant': apiAdvGrant, '/api/adv/state': apiAdvState, '/api/adv/touch': apiAdvTouch, '/api/adv/boss': apiAdvBoss, '/api/adv/fish': apiAdvFish,
-  '/api/adv/replay-clear': apiAdvReplayClear, '/api/adv/replay-stage': apiAdvReplayStage, '/api/adv/replay-boss': apiAdvReplayBoss, '/api/adv/replay-reset': apiAdvReplayReset, '/api/adv/pray': apiAdvPray, '/api/adv/care': apiAdvCare
+  '/api/adv/replay-clear': apiAdvReplayClear, '/api/adv/replay-stage': apiAdvReplayStage, '/api/adv/replay-boss': apiAdvReplayBoss, '/api/adv/replay-reset': apiAdvReplayReset, '/api/adv/pray': apiAdvPray, '/api/adv/care': apiAdvCare, '/api/adv/drink': apiAdvDrink
 };
 
 // ---------- HTTP ----------
