@@ -44,7 +44,7 @@
 
   /* ---------- 部屋 ---------- */
   #room { position: fixed; inset: 0; }
-  #room canvas { display: block; }
+  #room canvas { display: block; touch-action: none; }   /* v5.65: キャンバスにも touch-action:none (無いと2本指ピンチがブラウザに横取りされ pointercancel になる) */
   #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #1a1214; z-index: 40; font-size: 15px; gap: 10px; }
   .hud-btn { background: rgba(30, 18, 20, 0.78); color: #f5ead9; border: 1px solid rgba(255, 217, 160, 0.4); border-radius: 9px; padding: 7px 12px; font-size: 13px; }
   #count { position: fixed; top: 10px; left: 10px; z-index: 20; background: rgba(30,18,20,0.78); border: 1px solid rgba(255,217,160,0.4); border-radius: 9px; padding: 6px 12px; font-size: 13px; }
@@ -106,6 +106,7 @@
   #fishEatBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 118px; z-index: 17; background: rgba(190,110,40,0.94); color: #fff; border: 1px solid rgba(255,217,160,0.6); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
   #prayBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(120,84,30,0.94); color: #fff; border: 1px solid rgba(255,230,160,0.7); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
   #careBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(150,90,120,0.94); color: #fff; border: 1px solid rgba(255,217,160,0.6); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
+  #drinkBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(30,110,130,0.94); color: #fff; border: 1px solid rgba(160,230,255,0.65); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
   #quizPanel, #bossPanel, #fightPanel, #gatePanel { position: fixed; left: 50%; top: 4%; transform: translateX(-50%); z-index: 24; width: min(94vw, 400px); background: rgba(30,22,14,0.96); border: 1px solid rgba(255,217,160,0.55); border-radius: 14px; padding: 12px 14px; font-size: 13px; color: #fff; }
   #quizPanel h2, #bossPanel h2, #fightPanel h2, #gatePanel h2 { font-size: 15px; color: #ffe9b8; margin-bottom: 8px; }
   #quizQ { font-size: 14px; margin-bottom: 6px; }
@@ -161,7 +162,7 @@
 <div id="authScreen" class="screen">
   <div class="card">
     <h1>StarryApa</h1>
-    <div class="sub">みんなで歩ける小さなお店（v5.62）</div>
+    <div class="sub">みんなで歩ける小さなお店（v5.66）</div>
     <div class="tabs">
       <button id="tabLogin" class="active">ログイン</button>
       <button id="tabRegister">新規登録</button>
@@ -272,6 +273,7 @@
 <button id="fishEatBtn" class="hidden">🔥 焼いて食べる</button>
 <button id="prayBtn" class="hidden">⛩ お参りする</button>
 <button id="careBtn" class="hidden">🐾 世話をする</button>
+<button id="drinkBtn" class="hidden">💧 水を飲む</button>
 <div id="flyPad" class="hidden">
   <div class="flyRow">
     <button id="flyL">◀ 左</button>
@@ -1593,6 +1595,7 @@ const REGIONS = [
   [598.85, 601.15, 3.2, 12.8], // 吊り橋のデッキ
   [636, 641, -24, -6],         // 洞窟の通路
   [636, 643, -32, -24],        // 洞窟の広間
+  [624, 656, -44, -6],         // v5.63: 滝の高原の上面 (乗っている間だけ歩ける。地上からの侵入は W2_BOXES_PLATEAU が防ぐ)
   [594, 626, -54, -22]         // 遺跡の迷宮 (地下。表面の北の高原と重なるが階で区別)
 ];
 // v3.19: 地面の高さ。山 (中心(-47,0)・裾の半径12・頂上の半径3.5・高さ5.58) の上だけ高くなる
@@ -1679,6 +1682,16 @@ function w2MoundH(lx, lz) {   // 前方後円墳の上面の高さ。墳丘の�
   if (dr > 0) h = Math.max(h, kofunTerrace(dr, 1.60));
   return h;
 }
+// v5.66: 巨樹エリアの湧き水の窪地。中心 local(52,40)、縁 r=6 で周囲の草地 (高さ0) に
+// つながり、底 r<=2.2 は深さ -2.8 の平らな底。間はコサインの坂。GLB側の地形メッシュ
+// (make_world2.py の bowl_h_b) と完全に同じ式。縁の外は 0。
+function w2BowlH(lx, lz) {
+  const r = Math.hypot(lx - 52, lz - 40);
+  if (r >= 6) return 0;
+  if (r <= 2.2) return -2.8;
+  const t = (r - 2.2) / 3.8;
+  return -2.8 * 0.5 * (1 + Math.cos(Math.PI * t));
+}
 function groundHS(x, z, raw) {   // v5.61: raw=true の時は ±0.2 の段差リミッターを外す (飛行時の足元サーフェス計算用)
   // v5.9: 学校の中。階段は坂として登れる。階の判定は直前の高さ (階段からしか2階へ行けないので連続する)
   let h;
@@ -1687,8 +1700,8 @@ function groundHS(x, z, raw) {   // v5.61: raw=true の時は ±0.2 の段差リ
     if (lx >= -6 && lx <= 26 && lz >= -54 && lz <= -22 && selfStandY < -5) h = -11;   // 迷宮の中
     else {
       h = groundH(x, z);
-      if (lx >= 36 && lx <= 43 && lz >= -32 && lz <= -6) h = 0;   // 洞窟の中 (高原の下)
-      else if (lx >= 24 && lx <= 56 && lz >= -44 && lz <= -6 && (selfStandY > 3.5 || wingMode)) h = 7;   // 滝の高原の上
+      if (lx >= 36 && lx <= 43 && lz >= -32 && lz <= -6 && inCave) h = 0;   // 洞窟の中 (高原の下)。v5.63: 洞窟にいる時だけ (inCave ラッチ)。上に乗っている時は下の分岐 (屋根=7) が正解で、無条件に 0 を返すと着地で屋根を突き抜けて洞窟に落ちていた
+      else if (lx >= 24 && lx <= 56 && lz >= -44 && lz <= -6 && (selfStandY > 3.5 || wingMode || onPlateau)) h = 7;   // 滝の高原の上 (v5.63: onPlateau 中も)
       else if (lx >= -22.1 && lx <= -17.9 && lz >= 30.9 && lz <= 35.1 && (selfStandY > 2 || wingMode)) h = 4.15;   // ツリーハウスのデッキ (v5.48: 高原と同じく、飛行で来てもデッキの上に降りられるように)
       else if (wingMode || onMound) { const mh = w2MoundH(lx, lz); if (mh >= 0) h = mh; }   // v5.48/v5.54: 遺跡の土饅頭の上 (飛行で降りる時と、乗っている間だけ。地上を歩く人は今まで通り高さ0で、入口にもそのまま入れる)
     }
@@ -1722,6 +1735,8 @@ function advY(x, z) {   // v5.42: 冒険ワールドの階オフセットを他�
   if (lx >= -22.1 && lx <= -17.9 && lz >= 30.9 && lz <= 35.1 && selfStandY > 2) return 4.15;
   const mh = w2MoundH(lx, lz);   // v5.48: 土饅頭の上に立っている時は、その高さを他の人にも中継する
   if (mh >= 0 && selfStandY > 0.3) return mh;
+  const bh = w2BowlH(lx, lz);   // v5.66: 湧き水の窪地に立っている時は、その深さを他の人にも中継する
+  if (bh < 0) return bh;
   return 0;
 }
 function collideF(nx, nz, list) {
@@ -1748,6 +1763,7 @@ function groundH(x, z) {
     if (dm < 27) return W2_MT_H(dm);
     if (Math.abs(lx) <= 1.15 && lz >= 3.2 && lz <= 12.8) { const t = (12.8 - lz) / 9.6; return 0.06 - 0.8 * 4 * t * (1 - t); }   // 吊り橋 (少し垂れる)
     if (Math.abs(lx) < 60 && lz > 4 && lz < 12) return -5;   // 峡谷の川底
+    const bh = w2BowlH(lx, lz); if (bh < 0) return bh;   // v5.66: 湧き水の窪地
     return 0;
   }
   // v4.2: スツールに乗る仕様 (v4.1.3) は撤回 — 天井が近くて三人称の視界が崩れるため、ベラの希望で元に戻した
@@ -1881,10 +1897,11 @@ const FISH_SPOT = { x: 594, z: 38 };   // 湖の東の岸の草地 (水際から
 const CAMPFIRE = { x: 586, z: 41 };   // v5.58: 湖畔の焚き火 (ツリーハウスの南東の草地)。魚はここで焼いて食べる
 const BIG_TREE = { x: 642, z: 26 };   // v5.59: 南東エリアの巨樹 (湖の反対側)
 const SHRINE = { x: 640.7, z: 27.3 };   // v5.59: 巨樹の根元の祠。お参りで攻撃バフ +0.25 (30秒に1回)
+const SPRING = { x: 652, z: 40 };   // v5.66: 巨樹の南東の窪地の湧き水。水を飲むと攻撃バフ +0.5 (180秒に1回)
 const FISH_TABLE = [['フナ', 40, false], ['コイ', 30, false], ['キンギョ', 18, false], ['ブルーギル', 9, false], ['星の魚', 3, true]];
 let fishState = null;   // {phase:'wait'|'bite', at, until}
 let advFish = { fishNormal: 0, fishRare: 0, buff: 0, hpPts: 0, heartsBonus: 0, healBonus: 0 };   // v5.59: buff=攻撃バフ倍率 (お参り・世話) / hpPts=体力バフpt (魚)
-let prayCdUntil = 0, careCdUntil = 0, careTarget = null;   // v5.59: お参り・世話のクールダウン (サーバー判定が正。ここは表示用) と世話の対象の動物
+let prayCdUntil = 0, careCdUntil = 0, careTarget = null, drinkCdUntil = 0;   // v5.59: お参り・世話のクールダウン (サーバー判定が正。ここは表示用) と世話の対象の動物。v5.66: 湧き水のクールダウン表示用も追加
 const fishShadows = [];
 const animalMeshes = [];
 const animals = [];
@@ -2092,7 +2109,6 @@ const W2_BOXES = [ // v5.42: 冒険ワールドの障害物 (固定分 + Blender
   [568.85,571.15,-38.15,-36.65],
   [569.37,570.63,-35.23,-33.97],
   [572.1,574.7,-35.65,-33.95],
-  [637.81,639.19,-29.69,-28.31],
   [601.45,602.55,-42.55,-41.45],
   [617.45,618.55,-42.55,-41.45],
   [600.45,601.55,-26.55,-25.45],
@@ -2232,6 +2248,15 @@ const W2_BOXES_MOUND = [ // v5.48: 遺跡の墳丘の当たり判定。W2_BOXES 
   [605.7, 614.3, -33.7, -31.5],   // 後円部の南の帯
   [605.8, 614.2, -36.8, -29.2]    // 前方部
 ];
+const W2_BOXES_PLATEAU = [ // v5.63: 滝の高原 (洞窟のある丘) の地盤の当たり判定。墳丘と同じ方式で、乗っている時 (onPlateau) と飛行中は効かせない。丘の中は洞窟の空洞だけが歩けるよう、岩盤の部分を4箱で塞ぐ (洞窟の入口の間口 x 636..641, z=-6 だけ開ける)
+  [624, 636, -44, -6],    // 西の岩盤 (high_w)
+  [643, 656, -44, -6],    // 東の岩盤 (high_e)
+  [636, 643, -44, -32],   // 広間の北の岩盤 (high_cap)
+  [641, 643, -24, -6]     // 通路の東の壁 (high_fill)
+];
+const W2_BOXES_CAVE = [ // v5.63: 洞窟の床の高さでだけ効く障害物 (試練の扉と同じ条件で効かせる)。高原の屋根の上では効かせない (見えない壁になるため、W2_BOXES から分離)
+  [637.81, 639.19, -29.69, -28.31]   // 洞窟の星の石の台座
+];
 let onMound = false;   // v5.54: 遺跡の土饅頭の上に乗っている間 true
 function updateMoundLatch() {   // v5.54: 「乗っている」状態の保持。v5.48 の 0.3m 固定しきい値では、斜面の途中で床と箱の判定が同時に切り替わり、箱の内側にいるのに箱が効いて弾かれたり、二度と登れなくなったりした
   if (pos.x <= 300) { onMound = false; return; }
@@ -2247,11 +2272,30 @@ function updateMoundLatch() {   // v5.54: 「乗っている」状態の保持�
     if (!inBox) onMound = false;
   }
 }
+let onPlateau = false;   // v5.63: 滝の高原の上に乗っている間 true (墳丘の onMound と同じ役割)
+function updatePlateauLatch() {
+  if (pos.x <= 300) { onPlateau = false; return; }
+  const lx = pos.x - 600, lz = pos.z;
+  const inTop = lx >= 23.7 && lx <= 56.3 && lz >= -44.3 && lz <= -5.7;   // 高原の輪郭 + 0.3 (箱の内側の縁にいる間は保持する。墳丘と同じ)
+  if (!inTop) { onPlateau = false; return; }
+  if (wingMode) { if (selfStandY >= 6.1) onPlateau = true; }   // 飛行で上面 (7) に近づいたら乗ったことにする
+  else if (onPlateau) { if (selfStandY < 6.1) onPlateau = false; }   // 上面から大きく離れたら外す
+  else if (selfStandY > 3.5) onPlateau = true;   // 既に上面に立っている場合の取り直し
+}
+let inCave = false;   // v5.63: 洞窟の中 (高原の屋根の下) にいる間 true。屋根の上と洞窟の床は平面図が重なるので、今どちら側にいるかを保持して groundHS の切り替えに使う
+function updateCaveLatch() {
+  if (pos.x <= 300) { inCave = false; return; }
+  const lx = pos.x - 600, lz = pos.z;
+  if (!(lx >= 36 && lx <= 43 && lz >= -32 && lz <= -6)) { inCave = false; return; }
+  if (wingMode) { if (wY <= 3.6) inCave = true; else if (wY >= 7) inCave = false; }   // 飛行中は絶対高度で判定 (天井の下面 3.6 / 屋根の上面 7。その間は前回の状態を保つ)
+  else if (selfStandY < 3.5) inCave = true;   // 洞窟の床 (高さ0) にいる
+  else inCave = false;   // 高原の上 (高さ7) にいる
+}
 let advProg = { cave: false, maze: false, summit: false, cleared: false };   // 実際に効いている進み具合 (通常はサーバーと一致。リプレイ中はサーバー保存のリプレイ進行と一致)
 let advServerProg = { cave: false, maze: false, summit: false, cleared: false };   // v5.49: サーバーの記録そのもの (リプレイ中も上書きされない。ミニオンの進化判定はこちら)
 let advServerReplay = { cave: false, maze: false, summit: false };   // v5.62: サーバー保存のリプレイ進行 (progress.replay)。ゲートの選択肢と「つづき」の復元はこちらから
 let replayMode = false;   // v5.49: 制覇済みの人がリプレイで入った時だけ true。町に戻るとその訪問のリプレイは終わるが、進行はサーバーに残る (v5.62)
-let replayAwardSent = false;   // v5.49: リプレイ制覇の +20pt 申請は1回の訪問につき1回だけ
+let replayAwardSent = false;   // v5.49: リプレイ制覇の +100pt 申請は1回の訪問につき1回だけ (v5.66: 金額はサーバー側で 20→100 に訂正済み)
 function replayOf(progress) {   // v5.62: サーバー応答からリプレイ進行を取り出す (replay が無い旧応答でも rp* から拾う)
   if (!progress) return { cave: false, maze: false, summit: false };
   if (progress.replay) return { cave: !!progress.replay.cave, maze: !!progress.replay.maze, summit: !!progress.replay.summit };
@@ -2268,7 +2312,7 @@ async function loadWorld2() {
   if (world2Loaded || world2Loading || !w2Loader) return;
   world2Loading = true;
   try {
-    const gltf = await w2Loader('assets/world2.glb');
+    const gltf = await w2Loader('assets/world2.glb?v=566');   // v5.66: 湧き水の窪地を掘った新しい地形 (キャッシュ回避に版を上げる)
     const s = gltf.scene;
     s.position.set(600, 0, 0);
     s.traverse(o => {
@@ -2357,7 +2401,10 @@ function endReplay() {   // 町に戻ったらその訪問のリプレイは終�
   if (advProg.cave) trialPassed = [true, true, true];
   applyAdvVisuals();
 }
-function checkReplayClear() {   // v5.62: リプレイの3ステージが揃ったら +20pt を1回だけ申請する (サーバーが rp の揃いを確認して支払い、rp を空に戻す。本編の記録には触らない)
+function advSaveFailToast(data) {   // v5.64: 冒険の保存がサーバーに断られた時は理由も見せる (「保存に失敗しました」だけでは原因が分からないため)
+  dollToast(data && data.error ? '保存に失敗しました（' + data.error + '）' : '保存に失敗しました');
+}
+function checkReplayClear() {   // v5.62: リプレイの3ステージが揃ったら +100pt を1回だけ申請する (サーバーが rp の揃いを確認して支払い、rp を空に戻す。本編の記録には触らない。v5.66: 金額はサーバー側で訂正済み)
   if (!replayMode || replayAwardSent) return;
   if (!(advProg.cave && advProg.maze && advProg.summit)) return;
   advProg.cleared = true;
@@ -2366,15 +2413,17 @@ function checkReplayClear() {   // v5.62: リプレイの3ステージが揃っ�
   (async () => {
     try {
       const { data } = await apiAuth('/api/adv/replay-clear', {});
-      if (data && data.progress) syncAdv(data.progress);
-      if (data && data.advAward > 0) ptsToast(data.advAward);
-    } catch (e) {}
+      if (data && data.progress) { syncAdv(data.progress); if (data.advAward > 0) ptsToast(data.advAward); return; }
+      replayAwardSent = false;   // v5.64: 申請できなかったら印を戻して、次の機会にやり直せるようにする
+      advSaveFailToast(data);
+    } catch (e) { replayAwardSent = false; advSaveFailToast(null); }
   })();
 }
-async function saveReplayStage(k) {   // v5.62: リプレイ中の石クリアをサーバーへ即保存する。成功したら true
+async function saveReplayStage(k) {   // v5.62: リプレイ中の石クリアをサーバーへ即保存する。成功したら true / サーバーに断られたら理由の文字列 / 通信失敗なら false (v5.64)
   try {
     const { data } = await apiAuth('/api/adv/replay-stage', { stone: k });
     if (data && data.progress) { syncAdv(data.progress); return true; }
+    if (data && data.error) return data.error;
   } catch (e) {}
   return false;
 }
@@ -2446,10 +2495,10 @@ function updateTrialDoors(dt) {   // 通った扉は床に沈んで開く
 // ---------------- v5.45: 山頂ボス戦 ----------------
 function openBossPanel() {
   $('bossPanel').classList.remove('hidden');
-  // v5.59: バフは2種類。攻撃=祠のお参り・動物の世話 / 体力=焚き火で焼いた魚。ゴーレムはバフなしでは倒せない
+  // v5.59: バフは2種類。攻撃=祠のお参り・動物の世話・湧き水 (v5.66) / 体力=焚き火で焼いた魚。ゴーレムはバフなしでは倒せない
   const atkLine = advFish.buff > 0
     ? '⚔️ 攻撃バフ： ×' + advFish.buff + '（この戦いで使う）'
-    : '⚔️ 攻撃バフ： なし — 南東の巨樹の祠のお参り・動物の世話で貯まる';
+    : '⚔️ 攻撃バフ： なし — 南東の巨樹の祠のお参り・動物の世話・湧き水で貯まる';
   const hpLine = advFish.hpPts > 0
     ? '🔥 体力バフ： ' + advFish.hpPts + 'pt（ハート上限+' + advFish.heartsBonus + ' / 回復+' + advFish.healBonus + '）（この戦いで使う）'
     : '🔥 体力バフ： なし — 湖で釣った魚を焚き火で焼いて食べると貯まる';
@@ -2523,19 +2572,19 @@ async function winBoss() {
   bossFight = null;
   $('fightPanel').classList.add('hidden');
   bossEyesReset();
-  if (replayMode) {   // v5.62: リプレイ中もサーバーの rp へ即保存する (本編の記録・mode には触らない)
-    try {
-      const { data } = await apiAuth('/api/adv/replay-boss', { mode: f.mode });
-      if (data && data.progress) syncAdv(data.progress);
-    } catch (e) {}
-    checkReplayClear();
-  } else {
-    try {
-      const { data } = await apiAuth('/api/adv/boss', { mode: f.mode });
-      if (data && data.progress) syncAdv(data.progress);
-      if (data && data.advAward > 0) ptsToast(data.advAward);   // v5.49: 冒険を初制覇した時の +100pt
-    } catch (e) {}
-  }
+  // v5.64: 勝利の保存がサーバーに断られたら、成功トーストは出さず理由を見せる
+  let saved = false, saveData = null;
+  try {
+    const { data } = await apiAuth(replayMode ? '/api/adv/replay-boss' : '/api/adv/boss', { mode: f.mode });   // v5.62: リプレイ中は rp へ保存 (本編の記録・mode には触らない)
+    saveData = data;
+    if (data && data.progress) {
+      syncAdv(data.progress);
+      if (data.advAward > 0) ptsToast(data.advAward);   // v5.49: 冒険を初制覇した時の +300pt (v5.66: 金額はサーバー応答 advAward が正)
+      saved = true;
+    }
+  } catch (e) {}
+  if (!saved) { advSaveFailToast(saveData); return; }
+  if (replayMode) checkReplayClear();
   dollToast('やった！ ゴーレムを倒した！ 山頂クリア⭐（' + f.label + '）');
   if (advProg.cleared) setTimeout(() => dollToast('全部そろった！ 帰りのゲートが光っている'), 700);
 }
@@ -2576,7 +2625,9 @@ async function catchFish() {
   fishBtnRender();
   let roll = Math.random() * 100, name = 'フナ', rare = false;
   for (const row of FISH_TABLE) { if (roll < row[1]) { name = row[0]; rare = row[2]; break; } roll -= row[1]; }
-  try { const { data } = await apiAuth('/api/adv/fish', { action: 'catch', rare }); if (data && data.progress) syncAdv(data.progress); } catch (e) {}
+  let caught = false, saveData = null;
+  try { const { data } = await apiAuth('/api/adv/fish', { action: 'catch', rare }); saveData = data; if (data && data.progress) { syncAdv(data.progress); caught = true; } } catch (e) {}
+  if (!caught) { advSaveFailToast(saveData); return; }   // v5.64: 在庫への保存が断られたら、つった表示は出さない
   dollToast(rare ? '✨レア！ ' + name + ' をつった！✨' : '🎣 ' + name + ' をつった！');
 }
 function updateFishShadows(now) {   // 湖面の下を魚の影が泳ぐ
@@ -2788,6 +2839,7 @@ function setupWorld2Props(s) {   // ゴーレム・動物のピボット化と�
   }
   buildCampfire(s);   // v5.58: 湖畔の焚き火
   buildShrine(s);   // v5.59: 南東の巨樹と祠
+  buildFlowers(s);   // v5.66: 洞窟の上の高原の花畑
 }
 
 // ---------------- v5.58: 湖畔の焚き火 (GLBに入れず小物と同じく部品で組む) ----------------
@@ -2904,6 +2956,43 @@ function buildShrine(s) {
   s.add(g);
   shrineStar = { star, glow };
 }
+// ---------------- v5.66: 洞窟の上の高原いっぱいの花畑 (GLBに入れず部品で組む。飾りだけ・当たり判定なし) ----------------
+// 高原の上面 (local x 24..56, z -44..-6、高さ7) に色とりどりの小さい花を一面に。
+// スマホでも重くならないよう InstancedMesh で茎1個 + 色ごと6個の計7ドローコールにまとめる。
+function buildFlowers(s) {
+  let seed = 20261202;   // 決定的な乱数 (LCG)。誰の画面でも同じ花畑になる
+  const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+  const COLS = [0xf28bb4, 0xf7d038, 0xffffff, 0xb07fd4, 0xef5350, 0xff9430];   // ピンク・黄・白・紫・赤・オレンジ
+  const N = 820;
+  const mats4 = [];
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+  while (mats4.length < N) {
+    const lx = 24.5 + rnd() * 31, lz = -43.5 + rnd() * 37;   // 縁から 0.5m 内側まで
+    if (lx > 36.6 && lx < 40.0 && lz > -14.6) continue;   // 滝の源流 (fall_stream) の上には咲かない
+    e.set((rnd() - 0.5) * 0.35, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.35); q.setFromEuler(e);
+    v.set(lx, 7, lz); sc.setScalar(0.75 + rnd() * 0.6);
+    mats4.push(m4.compose(v, q, sc).clone());
+  }
+  const stemGeo = new THREE.CylinderGeometry(0.014, 0.02, 0.30, 5);
+  stemGeo.translate(0, 0.15, 0);
+  const stems = new THREE.InstancedMesh(stemGeo, new THREE.MeshStandardMaterial({ color: 0x2e6b2a, roughness: 1 }), N);
+  mats4.forEach((m, i) => stems.setMatrixAt(i, m));
+  stems.instanceMatrix.needsUpdate = true;
+  stems.frustumCulled = false;
+  s.add(stems);
+  const blosGeo = new THREE.SphereGeometry(0.095, 6, 5);
+  blosGeo.scale(1, 0.72, 1);
+  blosGeo.translate(0, 0.33, 0);
+  COLS.forEach((c, ci) => {
+    const list = mats4.filter((_, i) => i % COLS.length === ci);
+    const im = new THREE.InstancedMesh(blosGeo, new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 }), list.length);
+    list.forEach((m, j) => im.setMatrixAt(j, m));
+    im.instanceMatrix.needsUpdate = true;
+    im.frustumCulled = false;
+    s.add(im);
+  });
+}
+
 function updateShrine(now) {   // 祠の星の明滅 (穏やかに)
   if (!shrineStar) return;
   const t = now * 0.001;
@@ -2974,6 +3063,7 @@ let stickId = null;
 function setupTouchControls() {
   const stick = $('stick'), knob = $('stickKnob');
   const cv = renderer.domElement;
+  cv.style.touchAction = 'none';   // v5.65: CSS と二重に。ピンチ (Pointer Events) がブラウザのジェスチャーに奪われないように
   cv.addEventListener('pointerdown', e => {
     if (!inRoom || isTouch) return;
     dragging = true; lastPX = e.clientX; lastPY = e.clientY;
@@ -3281,7 +3371,7 @@ function renderLoop() {
       if (inHouse(nx, nz)) [nx, nz] = collideF(nx, nz, selfStandY > 1.2 ? HOUSE_BOXES2F : HOUSE_BOXES1F);   // v5.22: StarryHouseの家具は階ごとに
       if (nx > 300) {   // v5.42: 冒険ワールドの障害物 (迷宮の中とデッキの上は専用リスト)
         if (selfStandY < -5) [nx, nz] = collideF(nx, nz, MAZE_BOXES);
-        else { [nx, nz] = collideF(nx, nz, W2_BOXES); if (!wingMode && !onMound) [nx, nz] = collideF(nx, nz, W2_BOXES_MOUND); if (selfStandY > 2) [nx, nz] = collideF(nx, nz, W2_BOXES_DECK); if (selfStandY > -1 && selfStandY < 3.5) [nx, nz] = collideTrialDoors(nx, nz); }   // v5.45: 洞窟の試練の扉。v5.54: 土饅頭の箱は乗っている時と飛行中は外す
+        else { [nx, nz] = collideF(nx, nz, W2_BOXES); if (!wingMode && !onMound) [nx, nz] = collideF(nx, nz, W2_BOXES_MOUND); if (!wingMode && !onPlateau && selfStandY <= 3.5) [nx, nz] = collideF(nx, nz, W2_BOXES_PLATEAU); if (selfStandY > 2) [nx, nz] = collideF(nx, nz, W2_BOXES_DECK); if (selfStandY > -1 && selfStandY < 3.5) { [nx, nz] = collideF(nx, nz, W2_BOXES_CAVE); [nx, nz] = collideTrialDoors(nx, nz); } }   // v5.45: 洞窟の試練の扉。v5.54: 土饅頭の箱は乗っている時と飛行中は外す。v5.63: 高原の地盤の箱は乗っている時・飛行中・屋根の高さにいる間は外す。洞窟の石の箱は洞窟の高さの時だけ
       }
       pos.x = nx; pos.z = nz;
     }
@@ -3374,6 +3464,8 @@ function renderLoop() {
     const camMaxZ = inPlay ? -14.1 : (inCha ? -8.3 : (inYu ? 26.9 : (inSir ? -19.8 : (inSch ? -18.0 : (inMia ? -20.4 : (inPoku ? 13.1 : (inReina ? 37.3 : (inIkuo ? 19.55 : (inUme ? 12.9 : (onMtn ? 13.8 : (pos.x < -3.85 ? 39.6 : 3.15)))))))))));
     const ghS = groundHS(pos.x, pos.z); selfStandY = ghS;   // v5.9: 学校の階・階段に対応
     updateMoundLatch();   // v5.54: 土饅頭に乗っているかの保持
+    updatePlateauLatch();   // v5.63: 滝の高原に乗っているかの保持
+    updateCaveLatch();   // v5.63: 洞窟の中にいるかの保持 (屋根の上と洞窟の床の切り替え)
     const myY = ghS + rideY;  // v3.19: 自分の足元の高さ (山の上ではカメラも一緒に上がる)。v4.6: 乗車中はデッキ分も
     // v5.14: 新しい西エリアと飛行中は、上の表より広い範囲で上書きする (範囲外だと tMax が負になって真上視点に化ける)
     let camMinX2 = camMinX, camMaxX2 = camMaxX, camMinZ2 = camMinZ, camMaxZ2 = camMaxZ;
@@ -3403,7 +3495,7 @@ function renderLoop() {
       let bt = tMax;
       const cy0 = myY + 1.45 - pitch * 0.8;   // v5.24: 名目カメラ高さ。〈StarryHouse〉では、これより低い家具 (手すり・カウンター・棚など) の頭越しにカメラを引く (2階で真上視点に化けたり壁に張り付く対策)
       const lists = inSch ? [[BOXES, null], [(selfStandY > 1.2 ? BOXES2F : BOXES1F), null]] : (inHou ? [[BOXES, null], (selfStandY > 1.2 ? [HOUSE_BOXES2F, HOUSE_TOPS2F] : [HOUSE_BOXES1F, HOUSE_TOPS1F])] : [[BOXES, null]]);
-      if (pos.x > 300) { lists.push([W2_BOXES, null], [W2_BOXES_MOUND, null]); if (selfStandY < -5) lists.push([MAZE_BOXES, null]); }   // v5.42 (v5.48: 土饅頭の箱もカメラの後退判定に含める)
+      if (pos.x > 300) { lists.push([W2_BOXES, null], [W2_BOXES_MOUND, null], [W2_BOXES_PLATEAU, null]); if (selfStandY < 3.5) lists.push([W2_BOXES_CAVE, null]); if (selfStandY < -5) lists.push([MAZE_BOXES, null]); }   // v5.42 (v5.48: 土饅頭の箱もカメラの後退判定に含める。v5.63: 高原の地盤と洞窟の石も)
       for (const [lst, tops] of lists) for (let bi = 0; bi < lst.length; bi++) {
         const b = lst[bi];
         if (tops && cy0 > tops[bi]) continue;
@@ -3448,7 +3540,7 @@ function renderLoop() {
     // v5.47: 冒険ワールドの地上では、カメラ位置の地表+0.6mより下にカメラが潜らないよう持ち上げる。
     // 山の斜面は当たり判定の箱ではなく高さマップ (W2_MT_H) なので従来の後退制限では防げず、
     // 下山中や転落中にカメラが斜面の中に入って前が見えなくなっていた。地下 (迷宮, selfStandY<-5) は対象外
-    if (pos.x > 300 && selfStandY > -5) { let gy = groundH(cx, cz); if (onMound || selfStandY > 0.3) { const mh = w2MoundH(cx - 600, cz); if (mh > gy) gy = mh; } if (cy < gy + 0.6) cy = gy + 0.6; }   // v5.48: 土饅頭の上にいる時はドームの上面でもカメラを判定する
+    if (pos.x > 300 && selfStandY > -5) { let gy = groundH(cx, cz); if (onMound || selfStandY > 0.3) { const mh = w2MoundH(cx - 600, cz); if (mh > gy) gy = mh; } if ((onPlateau || selfStandY > 3.5) && cx >= 624 && cx <= 656 && cz >= -44 && cz <= -6 && gy < 7) gy = 7; if (cy < gy + 0.6) cy = gy + 0.6; }   // v5.48: 土饅頭の上にいる時はドームの上面でもカメラを判定する。v5.63: 高原の上にいる時は屋根の上面でも判定する
     camera.position.set(cx, cy, cz);
     // キャラの少し上・少し前を見る
     camera.lookAt(pos.x + fwdX * 0.4, myY + 0.95 + pitch * 0.5, pos.z + fwdZ * 0.4);
@@ -4033,7 +4125,7 @@ $('boardInput').addEventListener('keydown', e => {
   else if (e.key === 'Escape') $('boardInput').blur();
 });
 setInterval(() => {
-  if (!inRoom) { $('boardBtn').classList.add('hidden'); $('fwBtn').classList.add('hidden'); $('craneBtn').classList.add('hidden'); $('rideBtn').classList.add('hidden'); $('balBtn').classList.add('hidden'); $('bathBtn').classList.add('hidden'); $('birdBtn').classList.add('hidden'); $('flyPad').classList.add('hidden'); $('wingBtn').classList.add('hidden'); $('wingPad').classList.add('hidden'); $('milkBtn').classList.add('hidden'); $('mofuBtn').classList.add('hidden'); $('hugBtn').classList.add('hidden'); $('chuBtn').classList.add('hidden'); $('gateBtn').classList.add('hidden'); $('mazeBtn').classList.add('hidden'); $('hintBtn').classList.add('hidden'); $('treeBtn').classList.add('hidden'); $('stoneBtn').classList.add('hidden'); $('fishBtn').classList.add('hidden'); $('fishEatBtn').classList.add('hidden'); $('prayBtn').classList.add('hidden'); $('careBtn').classList.add('hidden'); return; }
+  if (!inRoom) { $('boardBtn').classList.add('hidden'); $('fwBtn').classList.add('hidden'); $('craneBtn').classList.add('hidden'); $('rideBtn').classList.add('hidden'); $('balBtn').classList.add('hidden'); $('bathBtn').classList.add('hidden'); $('birdBtn').classList.add('hidden'); $('flyPad').classList.add('hidden'); $('wingBtn').classList.add('hidden'); $('wingPad').classList.add('hidden'); $('milkBtn').classList.add('hidden'); $('mofuBtn').classList.add('hidden'); $('hugBtn').classList.add('hidden'); $('chuBtn').classList.add('hidden'); $('gateBtn').classList.add('hidden'); $('mazeBtn').classList.add('hidden'); $('hintBtn').classList.add('hidden'); $('treeBtn').classList.add('hidden'); $('stoneBtn').classList.add('hidden'); $('fishBtn').classList.add('hidden'); $('fishEatBtn').classList.add('hidden'); $('prayBtn').classList.add('hidden'); $('careBtn').classList.add('hidden'); $('drinkBtn').classList.add('hidden'); return; }
   const d = Math.hypot(pos.x - BOARD_POS.x, pos.z - BOARD_POS.z);
   $('boardBtn').classList.toggle('hidden', d > 2.6 || flyBird >= 0 || wingMode);   // v5.38: 翼で飛行中は出さない (翼パッドとかぶる)
   const df = Math.hypot(pos.x - FW_POS.x, pos.z - FW_POS.z);
@@ -4092,7 +4184,7 @@ setInterval(() => {
   if (!inW2()) {
     gb.textContent = '🌀 ゲートに入る';
     gb.classList.toggle('hidden', Math.hypot(pos.x - GATE_TOWN.x, pos.z - GATE_TOWN.z) > 3.2 || wingMode || flyBird >= 0 || ride || balloonRide || bathing || craneOpen);
-    $('mazeBtn').classList.add('hidden'); $('hintBtn').classList.add('hidden'); $('treeBtn').classList.add('hidden'); $('stoneBtn').classList.add('hidden'); $('fishBtn').classList.add('hidden'); $('fishEatBtn').classList.add('hidden'); $('prayBtn').classList.add('hidden'); $('careBtn').classList.add('hidden');
+    $('mazeBtn').classList.add('hidden'); $('hintBtn').classList.add('hidden'); $('treeBtn').classList.add('hidden'); $('stoneBtn').classList.add('hidden'); $('fishBtn').classList.add('hidden'); $('fishEatBtn').classList.add('hidden'); $('prayBtn').classList.add('hidden'); $('careBtn').classList.add('hidden'); $('drinkBtn').classList.add('hidden');
     if (quizOpen) closeQuiz(); if (fishState) fishState = null;   // v5.45: 町にいる間は試練と釣りを畳む
   } else {
     gb.textContent = '🌀 町へもどる';
@@ -4152,6 +4244,12 @@ setInterval(() => {
       if (d < careD) { careD = d; careTarget = a; }
     }
     $('careBtn').classList.toggle('hidden', !careTarget || wingMode || bossFight || quizOpen);
+    // v5.66: 湧き水 (攻撃バフ)。池の中心から 2.2m 以内 (窪地の底に立った時) だけ
+    const db = $('drinkBtn');
+    const nearSpring = Math.hypot(pos.x - SPRING.x, pos.z - SPRING.z) < 2.2;
+    const drinkLeft = Math.ceil((drinkCdUntil - Date.now()) / 1000);
+    db.textContent = drinkLeft > 0 ? '💧 水を飲む（あと' + drinkLeft + '秒）' : '💧 水を飲む';
+    db.classList.toggle('hidden', !nearSpring || wingMode || bossFight || quizOpen);
   }
 }, 300);
 
@@ -4257,7 +4355,7 @@ function updateWings(dt) {
     if (wY >= wUpT) { wY = wUpT; wingPhase = 'fly'; }   // 離陸は今まで通り、離陸地点の足元+2.4mまで自動上昇
   } else if (wingPhase === 'down') {
     wY -= 3.0 * dt;
-    if (wY <= surf + 0.02) { endWingFlight(); rideY = 0; return; }   // 足元の面に着いたら着陸
+    if (wY <= surf + 0.02) { selfStandY = surf; if (surf >= 6.9 && pos.x >= 624 && pos.x <= 656 && pos.z >= -44 && pos.z <= -6) onPlateau = true; endWingFlight(); rideY = 0; return; }   // 足元の面に着いたら着陸。v5.63: 着いた面の高さをその場で確定させる (速い下降で selfStandY の追随が遅れても屋根に沈まないように)。高原の屋根なら乗ったことにする
   } else {
     let cl = 0;
     if (keys.Space || wingInput.u) cl += 1;
@@ -4265,7 +4363,7 @@ function updateWings(dt) {
     if (cl < 0) {
       wY -= 3.0 * dt;
       wPush = false;
-      if (wY <= surf + 0.02) { endWingFlight(); rideY = 0; return; }   // 下降入力で面に着いたら着陸
+      if (wY <= surf + 0.02) { selfStandY = surf; if (surf >= 6.9 && pos.x >= 624 && pos.x <= 656 && pos.z >= -44 && pos.z <= -6) onPlateau = true; endWingFlight(); rideY = 0; return; }   // 下降入力で面に着いたら着陸 (v5.63: 'down' 側と同じく着いた面を確定させる)
     } else {
       const minY = surf + 0.6;                 // 地形の床: これより下には行かない
       const maxY = minY + 15;                  // 高さ上限は床から15m (上昇を止めるだけ。下へは引っ張らない)
@@ -4277,6 +4375,7 @@ function updateWings(dt) {
       if (wPush && wY >= surf + 1.3) wPush = false;
     }
   }
+  if (inCave && pos.x >= 636 && pos.x <= 643 && pos.z >= -32 && pos.z <= -6 && wY > 3.3) wY = 3.3;   // v5.63: 洞窟の中で飛んでいる時は天井 (下面 3.6) の下に留める。屋根を突き破って高原の上に出られないように
   wAlt = wY - surf;
   rideY = wY - groundHS(pos.x, pos.z);   // 足元 = groundHS + rideY = wY (絶対高度) になるよう逆算して中継する
 }
@@ -4313,7 +4412,9 @@ async function enterAdventure(mode) {   // v5.62: mode=false クリア済で入�
     if (!world2Loaded) { dollToast('読み込みに失敗しました'); return; }
   }
   if (mode === 'fresh') {
-    try { const { data } = await apiAuth('/api/adv/replay-reset', {}); if (data && data.progress) syncAdv(data.progress); } catch (e) {}
+    let reset = false, saveData = null;
+    try { const { data } = await apiAuth('/api/adv/replay-reset', {}); saveData = data; if (data && data.progress) { syncAdv(data.progress); reset = true; } } catch (e) {}
+    if (!reset) { advSaveFailToast(saveData); return; }   // v5.64: リセットできなかったら、古い進行が残ったまま始めてしまわないよう入らない
     startReplay(false);
   } else if (mode === 'resume') {
     startReplay(true);
@@ -4395,7 +4496,7 @@ $('stoneBtn').onclick = async () => {
   if (advProg[k]) { dollToast('もう光っている'); return; }
   if (replayMode) {   // v5.62: リプレイ中もサーバーの rp へ即保存する (本編の記録には触らない)
     const ok = await saveReplayStage(k);
-    if (!ok) { dollToast('保存に失敗しました'); return; }
+    if (ok !== true) { dollToast('保存に失敗しました' + (ok ? '（' + ok + '）' : '')); return; }   // v5.64: サーバーの理由も見せる
     dollToast(k === 'cave' ? '洞窟クリア！⭐' : '迷宮クリア！⭐');
     checkReplayClear();
     if (advProg.cleared) setTimeout(() => dollToast('全部の星の石が光った！帰りのゲートへ行こう'), 600);
@@ -4403,8 +4504,9 @@ $('stoneBtn').onclick = async () => {
   }
   try {
     const { data } = await apiAuth('/api/adv/touch', { stone: k });
-    if (data && data.progress) syncAdv(data.progress);
-    if (data && data.advAward > 0) ptsToast(data.advAward);   // v5.49: 冒険を初制覇した時の +100pt
+    if (!data || !data.progress) { advSaveFailToast(data); return; }   // v5.64: 断られたら理由を見せて、クリア表示は出さない
+    syncAdv(data.progress);
+    if (data.advAward > 0) ptsToast(data.advAward);   // v5.49: 冒険を初制覇した時の +300pt (v5.66: 金額はサーバー応答 advAward が正)
     dollToast(k === 'cave' ? '洞窟クリア！⭐' : '迷宮クリア！⭐');
     if (advProg.cleared) setTimeout(() => dollToast('全部の星の石が光った！帰りのゲートへ行こう'), 600);
   } catch (e) { dollToast('失敗しました'); }
@@ -4458,6 +4560,20 @@ $('careBtn').onclick = async () => {
       careCdUntil = Date.now() + 20000;
       a.careUntil = performance.now() + 3 * 60 * 1000;   // その子は3分お休み (ハート表示)
       dollToast('🐾 世話をした！ 攻撃バフ ×' + advFish.buff);
+    }
+  } catch (e) { dollToast('失敗しました'); }
+};
+// v5.66: 湧き水を飲む (攻撃バフ +0.5。間隔はサーバーが判定する)
+$('drinkBtn').onclick = async () => {
+  const left = Math.ceil((drinkCdUntil - Date.now()) / 1000);
+  if (left > 0) { dollToast('💧 まだ飲めない（あと' + left + '秒）'); return; }
+  try {
+    const { status, data } = await apiAuth('/api/adv/drink', {});
+    if (status === 429 && data && data.retryAfterSec) { drinkCdUntil = Date.now() + data.retryAfterSec * 1000; dollToast('💧 まだ飲めない（あと' + data.retryAfterSec + '秒）'); return; }
+    if (data && data.progress) {
+      syncAdv(data.progress);
+      drinkCdUntil = Date.now() + 180000;
+      dollToast('💧 湧き水を飲んだ！ 攻撃バフ ×' + advFish.buff);
     }
   } catch (e) { dollToast('失敗しました'); }
 };
