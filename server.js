@@ -1,4 +1,5 @@
 // StarryApa みんなで歩けるお店 (Render用スタンドアロン版) v5.16
+// v5.40: 楽園島 (ワールド3) 対応。(1) heartbeat の lie (ハンモックで寝ているか) を ry と同じ方式で中継し、/api/players で配る。(2) 貝拾いのポイント kinds を追加: shell (+2pt、日次上限10) と shell_rare (+10pt、日次上限2) を POINT_RULES と /api/points/earn の受付リスト (EARN_KINDS) に追加。楽園島への入場自体はポイント・解放を一切要求しない (クライアント側のゲートにもチェックはない)。
 // v5.39: 冒険の仕様変更3点。(1) 湧き水 /api/adv/drink を追加 (巨樹エリアの窪地の水を飲むと攻撃バフ +0.5、クールダウン180秒。お参り・世話と同じ buff に貯まり、ボス戦開始の consume で一緒に使われる)。(2) 制覇ボーナスを訂正: 初回制覇 +300pt (adv_clear)、リプレイ制覇 +100pt (adv_replay)。(3) 洞窟と迷宮は順不同に: /api/adv/replay-stage の「迷宮は洞窟の後」チェックを撤廃 (本編 /api/adv/touch は元々順番なし)。山頂ボス (本編・リプレイ) が両方の石を要求するのは従来どおり。
 // v5.38: リプレイ (ニューゲーム) の進行もサーバー保存に。adv_progress に rp_cave / rp_maze / rp_summit を追加し、リプレイ中の各ステージクリアは /api/adv/replay-stage (石) と /api/adv/replay-boss (山頂ボス) で即保存する (順番もサーバーで強制: 迷宮は洞窟の後、山頂は両方の後)。本編の cave/maze/summit/cleared/mode には一切触らない。/api/adv/replay-reset で保存済みリプレイを消して最初から。/api/adv/replay-clear は rp 3つが揃った時だけ +20pt を払い、支払いと同時に rp を空に戻す (二重払い防止: 揃っていない呼び出しは 400)。
 // v5.37: バフの役割分担。攻撃バフ (buff) は南東の巨樹の祠のお参り /api/adv/pray (+0.25、30秒クールダウン) と動物の世話 /api/adv/care (+0.25、20秒クールダウン) だけで貯まる。魚は体力バフに変わり、eat で hpPts (通常 +1pt / レア +3pt、上限なし) が貯まる (効果: ハート上限 +floor(pts/2) / ゲージ満タンの回復量 +floor(pts/4))。consume は攻撃倍率と体力効果を返して両方リセットする。※旧仕様で魚から貯めた buff が残っている人は、それが一度だけ攻撃ボーナスとして読まれる (v5.36 の開示と同じ扱い。移行コードは入れない)。
@@ -189,6 +190,8 @@ const POINT_RULES = {
   board:     { pts: 3,  cap: 5 },
   bath:      { pts: 2,  cap: 3 },
   milk:      { pts: 3,  cap: 5 },
+  shell:     { pts: 2,  cap: 10 },   // v5.40: 楽園島の貝拾い
+  shell_rare:{ pts: 10, cap: 2 },    // v5.40: 楽園島の星の貝
   adv_clear: { pts: 300, cap: 1 },   // v5.35: 冒険制覇ボーナス。呼ばれるのは cleared の false→true 遷移時だけなので一生に1回。cap は二重付与への保険。v5.39: 100→300 に訂正
   adv_replay: { pts: 100, cap: Infinity }   // v5.35: リプレイ制覇ボーナス。日次上限なし (リプレイ自体が解放者限定なのでインフレの心配なし)。v5.39: 20→100 に訂正
 };
@@ -408,7 +411,7 @@ function apiHeartbeat(body, res) {
   const prev = presence.get(key);
   const sameVisit = !!prev && (now - prev.lastSeen <= PRESENCE_KEEP_MS);
   presence.set(key, {
-    x: +body.x || 0, z: +body.z || 0, yaw: +body.yaw || 0, ry: +body.ry || 0, lastSeen: now,
+    x: +body.x || 0, z: +body.z || 0, yaw: +body.yaw || 0, ry: +body.ry || 0, lie: body.lie ? 1 : 0, lastSeen: now,
     joinedAt: sameVisit ? prev.joinedAt : now,
     emote: sameVisit ? prev.emote : null,
     emoteAt: sameVisit ? prev.emoteAt : 0
@@ -431,7 +434,7 @@ function apiPlayers(body, res) {
     list.push({
       id: key, name: acc.displayName, avatarType: acc.avatarType, avatarColor: acc.avatarColor,
       isHost: acc.isHost, wings: !!(acc.wings || acc.isHost), adv: !!(acc.adv || acc.isHost), advCleared: advProgressOf(key).cleared, x: p.x, z: p.z, yaw: p.yaw, ry: p.ry || 0,
-      joinedAt: p.joinedAt, emote: p.emote, emoteAt: p.emoteAt
+      joinedAt: p.joinedAt, emote: p.emote, emoteAt: p.emoteAt, lie: p.lie || 0
     });
   }
   // v5.13: 退出・タイムアウトした人の怪鳥は空きに戻す
@@ -563,7 +566,7 @@ async function apiBoardDelete(body, res) {
 }
 
 // v5.16: クライアント側だけの遊び (クレーン/メリーゴーラウンド/入浴) の加算受付
-const EARN_KINDS = ['crane', 'crane_big', 'carousel', 'bath', 'milk'];
+const EARN_KINDS = ['crane', 'crane_big', 'carousel', 'bath', 'milk', 'shell', 'shell_rare'];   // v5.40: shell/shell_rare を追加
 async function apiPointsEarn(body, res) {
   const a = authOf(body);
   if (!a) return sendJson(res, 401, { authFailed: true });
