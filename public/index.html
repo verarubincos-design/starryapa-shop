@@ -119,6 +119,12 @@
   #golfPowerFill { height: 100%; width: 0%; background: linear-gradient(90deg, #7dd87d, #ffd94d, #ff7d4d); }
   #golfPanel { position: fixed; left: 50%; transform: translateX(-50%); bottom: 170px; z-index: 17; background: rgba(22,44,26,0.92); border: 1px solid rgba(160,255,170,0.55); border-radius: 10px; padding: 7px 8px 7px 12px; font-size: 13px; color: #fff; display: flex; gap: 10px; align-items: center; }
   #golfResetBtn { background: rgba(255,255,255,0.16); color: #fff; border: 1px solid rgba(255,255,255,0.45); border-radius: 8px; padding: 5px 10px; font-size: 12px; font-weight: bold; }
+  #basketBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(196,96,26,0.94); color: #fff; border: 1px solid rgba(255,214,160,0.65); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #goatBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(122,110,72,0.94); color: #fff; border: 1px solid rgba(240,230,190,0.65); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
+  #basketPower { position: fixed; left: 50%; transform: translateX(-50%); bottom: 118px; z-index: 17; width: 180px; height: 10px; background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.55); border-radius: 5px; overflow: hidden; }
+  #basketPowerFill { height: 100%; width: 0%; background: linear-gradient(90deg, #ffd9a0, #ffab4d, #ff7847); }
+  #basketPanel { position: fixed; left: 50%; transform: translateX(-50%); bottom: 170px; z-index: 17; background: rgba(52,34,18,0.92); border: 1px solid rgba(255,196,130,0.55); border-radius: 10px; padding: 7px 8px 7px 12px; font-size: 13px; color: #fff; display: flex; gap: 10px; align-items: center; }
+  #basketResetBtn { background: rgba(255,255,255,0.16); color: #fff; border: 1px solid rgba(255,255,255,0.45); border-radius: 8px; padding: 5px 10px; font-size: 12px; font-weight: bold; }
   #scopeExitBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(120,52,52,0.94); color: #fff; border: 1px solid rgba(255,200,160,0.65); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
   #scopeVignette { position: fixed; inset: 0; z-index: 14; pointer-events: none; background: radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 29.6vmin, rgba(200,215,235,0.28) 30.2vmin, rgba(0,0,0,0) 31vmin), radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 30vmin, rgba(8,10,16,0.38) 35vmin, rgba(3,4,8,0.96) 48vmin, rgba(1,2,4,1) 64vmin); box-shadow: inset 0 0 16vmin rgba(0,0,0,0.85); }
   #quizPanel, #bossPanel, #fightPanel, #gatePanel { position: fixed; left: 50%; top: 4%; transform: translateX(-50%); z-index: 24; width: min(94vw, 400px); background: rgba(30,22,14,0.96); border: 1px solid rgba(255,217,160,0.55); border-radius: 14px; padding: 12px 14px; font-size: 13px; color: #fff; }
@@ -176,7 +182,7 @@
 <div id="authScreen" class="screen">
   <div class="card">
     <h1>StarryApa</h1>
-    <div class="sub">みんなで歩ける小さなお店（v5.95）</div>
+    <div class="sub">みんなで歩ける小さなお店（v5.96）</div>
     <div class="tabs">
       <button id="tabLogin" class="active">ログイン</button>
       <button id="tabRegister">新規登録</button>
@@ -290,6 +296,10 @@
 <button id="crabBtn" class="hidden">🦀 カニをなでる</button>
 <div id="golfPower" class="hidden"><div id="golfPowerFill"></div></div>
 <div id="golfPanel" class="hidden"><span id="golfInfo">⛳ パターゴルフ</span><button id="golfResetBtn">ボールを戻す</button></div>
+<button id="basketBtn" class="hidden">🏀 うつ</button>
+<button id="goatBtn" class="hidden">🐐 ヤギをなでる</button>
+<div id="basketPower" class="hidden"><div id="basketPowerFill"></div></div>
+<div id="basketPanel" class="hidden"><span id="basketInfo">🏀 バスケットシュート</span><button id="basketResetBtn">ボールを戻す</button></div>
 <div id="scopeVignette" class="hidden"></div>
 <button id="mazeBtn" class="hidden">🌀 迷宮に入る</button>
 <button id="hintBtn" class="hidden">💡 ヒント</button>
@@ -3845,6 +3855,7 @@ function renderLoop() {
   if (world3Loaded) { updateCrabs(dt, now); updatePetals3(dt); updateOrbs3(now); }   // v5.68: カニの放浪 / v5.75: 花びら / v5.92: 緑オーブの漂いとポップ判定
   updateShells(now);   // v5.68: 貝殻のキラキラ
   if (world3Loaded) updateGolf(dt, now);   // v5.85: パターゴルフ (チャージとボールの転がり)
+  if (world3Loaded) { updateBasket(dt, now); updateGoats(dt, now); }   // v5.96: バスケットのボール物理 / ヤギの放浪と大喜び
   for (const gm of parGateMats) gm.emissiveIntensity = PARADISE_OPEN ? 2.2 + Math.sin(now * 0.003) * 0.7 : 0.2;   // v5.68: 楽園ゲートのグロー (両側)。v5.69: 閉じている間は脈動させず暗く固定
   if (lying && selfAvatar && now > lying.zzzAt) { setBubble(selfAvatar, '💤'); lying.zzzAt = now + 3600; }   // v5.68: 寝ている間は💤をゆっくり繰り返す
   // v5.13: 怪鳥のアニメーション (止まり木で待つ / 自分が飛行 / 他の人が飛行)
@@ -4225,7 +4236,7 @@ async function leaveRoom() {
   stopRoomLoops();
   setMusic(false);
   try { await apiAuth('/api/leave', {}); } catch (e) {}
-  for (const el of ['room', 'count', 'topRight', 'chatLog', 'chatBar', 'emoteBar', 'menuPanel', 'helpCard', 'boardBtn', 'boardPanel', 'fwBtn', 'craneBtn', 'cranePanel', 'rideBtn', 'balBtn', 'bathBtn', 'birdBtn', 'flyPad', 'milkBtn', 'mofuBtn', 'milkPanel', 'hugBtn', 'chuBtn', 'parBtn', 'hamBtn', 'shellBtn', 'juiceBtn', 'crabBtn', 'scopeBtn', 'scopeExitBtn', 'slideBtn', 'golfBtn', 'golfPanel', 'golfPower']) $(el).classList.add('hidden');
+  for (const el of ['room', 'count', 'topRight', 'chatLog', 'chatBar', 'emoteBar', 'menuPanel', 'helpCard', 'boardBtn', 'boardPanel', 'fwBtn', 'craneBtn', 'cranePanel', 'rideBtn', 'balBtn', 'bathBtn', 'birdBtn', 'flyPad', 'milkBtn', 'mofuBtn', 'milkPanel', 'hugBtn', 'chuBtn', 'parBtn', 'hamBtn', 'shellBtn', 'juiceBtn', 'crabBtn', 'scopeBtn', 'scopeExitBtn', 'slideBtn', 'golfBtn', 'golfPanel', 'golfPower', 'basketBtn', 'goatBtn', 'basketPanel', 'basketPower']) $(el).classList.add('hidden');
   for (const [, r] of remotes) scene.remove(r.group);
   remotes.clear();
   if (selfAvatar) selfAvatar.group.visible = false;
@@ -4385,7 +4396,7 @@ $('boardInput').addEventListener('keydown', e => {
   else if (e.key === 'Escape') $('boardInput').blur();
 });
 setInterval(() => {
-  if (!inRoom) { $('scopeBtn').classList.add('hidden'); $('scopeExitBtn').classList.add('hidden'); $('slideBtn').classList.add('hidden'); $('boardBtn').classList.add('hidden'); $('fwBtn').classList.add('hidden'); $('craneBtn').classList.add('hidden'); $('rideBtn').classList.add('hidden'); $('balBtn').classList.add('hidden'); $('bathBtn').classList.add('hidden'); $('birdBtn').classList.add('hidden'); $('flyPad').classList.add('hidden'); $('wingBtn').classList.add('hidden'); $('wingPad').classList.add('hidden'); $('milkBtn').classList.add('hidden'); $('mofuBtn').classList.add('hidden'); $('hugBtn').classList.add('hidden'); $('chuBtn').classList.add('hidden'); $('gateBtn').classList.add('hidden'); $('parBtn').classList.add('hidden'); $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden'); $('juiceBtn').classList.add('hidden'); $('crabBtn').classList.add('hidden'); $('golfBtn').classList.add('hidden'); $('golfPanel').classList.add('hidden'); $('golfPower').classList.add('hidden'); $('mazeBtn').classList.add('hidden'); $('hintBtn').classList.add('hidden'); $('treeBtn').classList.add('hidden'); $('stoneBtn').classList.add('hidden'); $('fishBtn').classList.add('hidden'); $('fishEatBtn').classList.add('hidden'); $('prayBtn').classList.add('hidden'); $('careBtn').classList.add('hidden'); $('drinkBtn').classList.add('hidden'); return; }
+  if (!inRoom) { $('scopeBtn').classList.add('hidden'); $('scopeExitBtn').classList.add('hidden'); $('slideBtn').classList.add('hidden'); $('boardBtn').classList.add('hidden'); $('fwBtn').classList.add('hidden'); $('craneBtn').classList.add('hidden'); $('rideBtn').classList.add('hidden'); $('balBtn').classList.add('hidden'); $('bathBtn').classList.add('hidden'); $('birdBtn').classList.add('hidden'); $('flyPad').classList.add('hidden'); $('wingBtn').classList.add('hidden'); $('wingPad').classList.add('hidden'); $('milkBtn').classList.add('hidden'); $('mofuBtn').classList.add('hidden'); $('hugBtn').classList.add('hidden'); $('chuBtn').classList.add('hidden'); $('gateBtn').classList.add('hidden'); $('parBtn').classList.add('hidden'); $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden'); $('juiceBtn').classList.add('hidden'); $('crabBtn').classList.add('hidden'); $('golfBtn').classList.add('hidden'); $('golfPanel').classList.add('hidden'); $('golfPower').classList.add('hidden'); $('basketBtn').classList.add('hidden'); $('goatBtn').classList.add('hidden'); $('basketPanel').classList.add('hidden'); $('basketPower').classList.add('hidden'); $('mazeBtn').classList.add('hidden'); $('hintBtn').classList.add('hidden'); $('treeBtn').classList.add('hidden'); $('stoneBtn').classList.add('hidden'); $('fishBtn').classList.add('hidden'); $('fishEatBtn').classList.add('hidden'); $('prayBtn').classList.add('hidden'); $('careBtn').classList.add('hidden'); $('drinkBtn').classList.add('hidden'); return; }
   const d = Math.hypot(pos.x - BOARD_POS.x, pos.z - BOARD_POS.z);
   $('boardBtn').classList.toggle('hidden', d > 2.6 || flyBird >= 0 || wingMode);   // v5.38: 翼で飛行中は出さない (翼パッドとかぶる)
   const df = Math.hypot(pos.x - FW_POS.x, pos.z - FW_POS.z);
@@ -4465,20 +4476,29 @@ setInterval(() => {
     $('golfBtn').classList.toggle('hidden', !(golfCharging || golfNearBall()));
     $('golfPower').classList.toggle('hidden', !golfCharging);
     $('juiceBtn').classList.toggle('hidden', !nearJuice());   // v5.88: 売店カウンターの前だけ
-    $('crabBtn').classList.toggle('hidden', !nearestCrabToPet());   // v5.91: なでられるカニ (大喜び中・休憩中でない) のそばだけ
+    // v5.96: バスケットのパネルと打つボタン (コートのそば / ボールのそばにいる時だけ。溜め中はボタンを隠さない)
+    const bkNear = nearBasketCourt();
+    $('basketPanel').classList.toggle('hidden', !bkNear);
+    if (bkNear) updateBasketPanel();
+    $('basketBtn').classList.toggle('hidden', !(basketCharging || basketNearBall()));
+    $('basketPower').classList.toggle('hidden', !basketCharging);
+    // v5.91: なでられるカニのそばだけ。v5.96: ヤギも同じ仕組みで、より近い方の「なでる」だけ出す
+    const petT = nearestPetTarget();
+    $('crabBtn').classList.toggle('hidden', petT !== 'crab');
+    $('goatBtn').classList.toggle('hidden', petT !== 'goat');
   } else if (!inW2()) {
     gb.textContent = '🌀 ゲートに入る';
     gb.classList.toggle('hidden', Math.hypot(pos.x - GATE_TOWN.x, pos.z - GATE_TOWN.z) > 3.2 || wingMode || flyBird >= 0 || ride || balloonRide || bathing || craneOpen);
     const pb2 = $('parBtn');   // v5.68: 楽園ゲート。v5.73: 町の南端へ移設
     pb2.textContent = (PARADISE_OPEN || (me && me.isHost)) ? '🏝 楽園へ行く' : '🏝 楽園ゲート（まだ開いてない）';   // v5.69: 閉じている間はその旨を表示。v5.70: 店主には通常の「楽園へ行く」を出す
     pb2.classList.toggle('hidden', Math.hypot(pos.x - GATE_PAR_TOWN.x, pos.z - GATE_PAR_TOWN.z) > 3.2 || wingMode || flyBird >= 0 || ride || balloonRide || bathing || craneOpen);
-    $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden'); $('juiceBtn').classList.add('hidden'); $('crabBtn').classList.add('hidden'); $('scopeBtn').classList.add('hidden'); $('slideBtn').classList.add('hidden'); $('golfBtn').classList.add('hidden'); $('golfPanel').classList.add('hidden'); $('golfPower').classList.add('hidden');
+    $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden'); $('juiceBtn').classList.add('hidden'); $('crabBtn').classList.add('hidden'); $('scopeBtn').classList.add('hidden'); $('slideBtn').classList.add('hidden'); $('golfBtn').classList.add('hidden'); $('golfPanel').classList.add('hidden'); $('golfPower').classList.add('hidden'); $('basketBtn').classList.add('hidden'); $('goatBtn').classList.add('hidden'); $('basketPanel').classList.add('hidden'); $('basketPower').classList.add('hidden');
     $('mazeBtn').classList.add('hidden'); $('hintBtn').classList.add('hidden'); $('treeBtn').classList.add('hidden'); $('stoneBtn').classList.add('hidden'); $('fishBtn').classList.add('hidden'); $('fishEatBtn').classList.add('hidden'); $('prayBtn').classList.add('hidden'); $('careBtn').classList.add('hidden'); $('drinkBtn').classList.add('hidden');
     if (quizOpen) closeQuiz(); if (fishState) fishState = null;   // v5.45: 町にいる間は試練と釣りを畳む
   } else {
     gb.textContent = '🌀 町へもどる';
     gb.classList.toggle('hidden', Math.hypot(pos.x - GATE_W2.x, pos.z - GATE_W2.z) > 3.4 || wingMode || flyBird >= 0 || bossFight || quizOpen);
-    $('parBtn').classList.add('hidden'); $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden'); $('juiceBtn').classList.add('hidden'); $('crabBtn').classList.add('hidden'); $('scopeBtn').classList.add('hidden'); $('slideBtn').classList.add('hidden'); $('golfBtn').classList.add('hidden'); $('golfPanel').classList.add('hidden'); $('golfPower').classList.add('hidden');   // v5.68
+    $('parBtn').classList.add('hidden'); $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden'); $('juiceBtn').classList.add('hidden'); $('crabBtn').classList.add('hidden'); $('scopeBtn').classList.add('hidden'); $('slideBtn').classList.add('hidden'); $('golfBtn').classList.add('hidden'); $('golfPanel').classList.add('hidden'); $('golfPower').classList.add('hidden'); $('basketBtn').classList.add('hidden'); $('goatBtn').classList.add('hidden'); $('basketPanel').classList.add('hidden'); $('basketPower').classList.add('hidden');   // v5.68
     const mb = $('mazeBtn');
     mb.textContent = inMaze() ? '🌀 迷宮から出る' : '🌀 迷宮に入る';
     mb.classList.toggle('hidden', !(inMaze() || (Math.hypot(pos.x - MAZE_DOOR.x, pos.z - MAZE_DOOR.z) < 2.6 && selfStandY > -5)) || wingMode || bossFight || quizOpen);
@@ -4880,6 +4900,8 @@ async function loadWorld3() {
     buildGolf3(world3Group);   // v5.85: パターゴルフのグリーン一式 (部品で組む)
     buildSlide3(world3Group);   // v5.89: 山頂滑り台 (ループ付き) のシュート一式 (部品で組む)
     buildOrbs3(world3Group);    // v5.92: 楽園の空の緑オーブ (部品で組む)
+    buildBasket3(world3Group);  // v5.96: バスケットシュートのゴール一式 (部品で組む)
+    buildGoats3(world3Group);   // v5.96: 空地を闊歩するヤギ (部品で組む)
     world3Loaded = true;
     if (!shellState) spawnShell(performance.now());
   } catch (e) { console.warn('world3 load failed', e); }
@@ -5012,6 +5034,165 @@ function petCrab(a) {   // なでる: 大喜びを開始してポイントを申
   earnPoints('crab');
 }
 $('crabBtn').onclick = () => { petCrab(nearestCrabToPet()); };
+// ---------------- v5.96: 楽園島のヤギ (なでなで付き) ----------------
+// ベラの希望: 「空地に動物が闊歩する」+「なでる付きでお願い」。島の空いた草地に
+// ヤギを4匹放し、カニと同じ放浪パターンで歩かせる (部品組み、GLB は作り直さない)。
+// 待っている間は時々頭を下げて草を食べる。なでなではカニと完全に同じ仕組み:
+// 近づくと「🐐 ヤギをなでる」が出て、なでるとその場で3回はねて1回転し、頭上に
+// ハートが出る (大喜び約1.5秒) → 満足して60秒休憩 → 放浪再開。ポイントは
+// /api/points/earn 'goat' (+1pt、日次上限20、サーバー v5.49)。上限の日も
+// 大喜びはする (ポイントだけ来ない)。カニとヤギの両方が範囲にいる時は、
+// より近い方のボタンだけを出す (nearestPetTarget)。
+// 放浪先はゴルフグリーン・花畑・ラグーン・滑り台コース・小屋を避ける
+// (goatZoneOK)。移動先がダメな場所ならその場で待ち直すので、ヤギの中心が
+// それらの区域に入ることはない (diag/goat596.mjs で300秒シミュレーション実測)。
+// ヤギの位置もカニと同じくこの端末だけの ambience (サーバー中継なし)。
+const GOAT_HOMES = [{ x: 2, z: -26 }, { x: 38, z: -28 }, { x: 36, z: 20 }, { x: -34, z: 34 }];   // 島 local
+const GOAT_JOY_SECONDS = 1.5;   // 大喜びの長さ (秒)。カニと同じ
+const GOAT_REST_MS = 60000;     // 休憩の長さ (ms)。カニと同じ
+const GOAT_PET_RANGE = 1.6;     // なでられる距離 (m)。カニと同じ
+const SLIDE_ZONE_PTS = [[-23.8, -10.5], [-24.4, -9.0], [-26.2, -6.0], [-28.6, -2.6], [-30.6, 1.2], [-32.2, 5.0], [-33.7, 9.0], [-34.0, 13.0], [-34.0, 16.5], [-34.2, 19.5], [-35.8, 23.0], [-40.0, 24.6], [-42.0, 29.5], [-42.7, 31.3], [-43.3, 33.2], [-43.6, 35.2]];   // 滑り台の制御点 (島 local、slideControlPoints と同じ並び。ループは縦平面内なので地面の帯はこの折れ線で近似する)
+const goats = [];
+function goatZoneOK(x, z) {   // ヤギの中心が入ってよい場所か (島 local)
+  if (Math.hypot(x, z) > 49) return false;   // 島の外 (海) へは出ない
+  if (x >= 17 && x <= 31 && z >= 0.5 && z <= 7.5) return false;   // ゴルフグリーン (+1m の余裕)
+  if (Math.hypot(x + 12, z - 10) < 10) return false;   // 花畑 (中心 (-12,10) r9 + 1m)
+  if (Math.hypot((x - 18) / 16, (z - 30) / 10) < 1.2) return false;   // ラグーン楕円 (+余裕)
+  if (x >= -11 && x <= -5 && z >= 31.2 && z <= 36.2) return false;   // 小屋まわり
+  for (let i = 0; i + 1 < SLIDE_ZONE_PTS.length; i++) {   // 滑り台コースの帯 (折れ線から 1.8m 以内は入らない)
+    const [ax, az] = SLIDE_ZONE_PTS[i], [bx, bz] = SLIDE_ZONE_PTS[i + 1];
+    const vx = bx - ax, vz = bz - az, wx = x - ax, wz = z - az;
+    const t = Math.max(0, Math.min(1, (wx * vx + wz * vz) / (vx * vx + vz * vz || 1)));
+    if (Math.hypot(x - (ax + vx * t), z - (az + vz * t)) < 1.8) return false;
+  }
+  return true;
+}
+function buildGoatMesh() {   // ヤギ1匹分の部品組み (原点 = 足元の地面中心、顔は +z 向き)。肩の高さ約 0.65m
+  const cream = new THREE.MeshStandardMaterial({ color: 0xf3ead8, roughness: 0.9 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x8a7a63, roughness: 0.8 });
+  const eyeM = new THREE.MeshStandardMaterial({ color: 0x2a2320, roughness: 0.6 });
+  const snoutM = new THREE.MeshStandardMaterial({ color: 0xdca58c, roughness: 0.9 });
+  const g = new THREE.Group();
+  const bx = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); return o; };
+  for (const sx of [-0.11, 0.11]) for (const sz of [-0.2, 0.2]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.028, 0.34, 8), cream);
+    leg.position.set(sx, 0.17, sz); g.add(leg);
+    bx(0.07, 0.05, 0.09, dark, sx, 0.025, sz + 0.01);   // ひづめ
+  }
+  bx(0.36, 0.34, 0.62, cream, 0, 0.51, 0);   // 胴体
+  const head = new THREE.Group(); head.position.set(0, 0.60, 0.28); g.add(head);
+  const hb = (w, h, d, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); head.add(o); return o; };
+  hb(0.24, 0.26, 0.28, cream, 0, 0.10, 0.08);   // 頭
+  hb(0.15, 0.13, 0.13, snoutM, 0, 0.03, 0.26);  // 口もと
+  hb(0.03, 0.045, 0.01, eyeM, -0.075, 0.14, 0.225); hb(0.03, 0.045, 0.01, eyeM, 0.075, 0.14, 0.225);   // 目
+  const earL = hb(0.17, 0.05, 0.09, cream, -0.18, 0.17, 0.04); earL.rotation.z = 0.45;
+  const earR = hb(0.17, 0.05, 0.09, cream, 0.18, 0.17, 0.04); earR.rotation.z = -0.45;
+  for (const sx of [-0.07, 0.07]) {   // 小さな角 (後ろへ倒す)
+    const horn = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.022, 0.17, 6), dark);
+    horn.position.set(sx, 0.27, 0.0); horn.rotation.x = -0.65; head.add(horn);
+  }
+  const beard = new THREE.Mesh(new THREE.ConeGeometry(0.035, 0.13, 6), cream);   // あごひげ
+  beard.position.set(0, -0.05, 0.20); beard.rotation.x = Math.PI; head.add(beard);
+  const tail = new THREE.Group(); tail.position.set(0, 0.58, -0.30); g.add(tail);
+  const tailM = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.026, 0.24, 6), cream);
+  tailM.position.set(0, 0.10, -0.03); tail.add(tailM);
+  return { group: g, head, tail };
+}
+function buildGoats3(s) {   // loadWorld3 から呼ばれる。s は島グループ (ヤギは local 座標で置く)
+  if (goats.length) return;
+  for (const h of GOAT_HOMES) {
+    const parts = buildGoatMesh();
+    parts.group.position.set(h.x, w3H(h.x, h.z), h.z);
+    s.add(parts.group);
+    goats.push({ pivot: parts.group, head: parts.head, tail: parts.tail, home: { x: h.x, z: h.z }, tx: h.x, tz: h.z, heading: Math.random() * 6.28, wait: Math.random() * 3, radius: 6, speed: 0.5, phase: Math.random() * 6.28, joyT: null, restUntil: 0, heart: null, heartY: 0 });
+  }
+}
+function updateGoats(dt, now) {   // renderLoop から (world3Loaded の時だけ呼ばれる)。カニの放浪と同じ方式
+  for (const a of goats) {
+    const p = a.pivot.position;
+    if (a.joyT != null) {   // 大喜び: その場で3回はねて1回転 (カニと同じ)
+      a.joyT += dt;
+      const k = a.joyT / GOAT_JOY_SECONDS;
+      if (k >= 1) { a.joyT = null; a.restUntil = now + GOAT_REST_MS; if (a.heart) a.heart.visible = false; }
+      else {
+        p.y = w3H(p.x, p.z) + Math.abs(Math.sin(k * Math.PI * 3)) * 0.13;
+        a.pivot.rotation.y = a.heading + k * Math.PI * 2;
+        if (a.heart) { a.heart.visible = true; a.heart.position.y = a.heartY + Math.sin(k * Math.PI) * 0.07; }
+        a.tail.rotation.x = -0.4 + Math.sin(now * 0.03 + a.phase) * 0.5;   // うれしくて尾を速く振る
+        continue;
+      }
+    }
+    if (a.restUntil && now < a.restUntil) { p.y = w3H(p.x, p.z); a.head.rotation.x = 0; continue; }   // 休憩中: 満足してその場でじっとしている
+    let moving = false;
+    if (a.wait > 0) { a.wait -= dt; }
+    else {
+      const dx = a.tx - p.x, dz = a.tz - p.z, d = Math.hypot(dx, dz);
+      if (d < 0.15) {
+        a.wait = 2 + Math.random() * 4;
+        let placed = false;
+        for (let i = 0; i < 8 && !placed; i++) {   // 行き先は区域チェックを通った場所だけ
+          const ang = Math.random() * Math.PI * 2, rr = Math.random() * a.radius;
+          const nx = a.home.x + Math.cos(ang) * rr, nz = a.home.z + Math.sin(ang) * rr;
+          if (goatZoneOK(nx, nz)) { a.tx = nx; a.tz = nz; placed = true; }
+        }
+        if (!placed) { a.tx = a.home.x; a.tz = a.home.z; }
+      } else {
+        const want = Math.atan2(dx, dz);
+        let dh = want - a.heading;
+        while (dh > Math.PI) dh -= Math.PI * 2;
+        while (dh < -Math.PI) dh += Math.PI * 2;
+        a.heading += dh * Math.min(1, dt * 4);
+        const nx = p.x + Math.sin(a.heading) * a.speed * dt;
+        const nz = p.z + Math.cos(a.heading) * a.speed * dt;
+        if (goatZoneOK(nx, nz)) { p.x = nx; p.z = nz; moving = true; }
+        else { a.wait = 1 + Math.random() * 2; a.tx = p.x; a.tz = p.z; }   // 入れない場所の手前で止まって待ち直す
+      }
+    }
+    a.pivot.rotation.y = a.heading;
+    p.y = w3H(p.x, p.z) + (moving ? Math.abs(Math.sin(now * 0.009 + a.phase)) * 0.025 : 0);   // 歩行の小さな上下動
+    // 草を食べる: 待っている間、周期的に頭を下げる
+    const gt = (now * 0.001 + a.phase * 10) % 9;
+    a.head.rotation.x = (!moving && a.wait > 0 && gt < 1.6) ? Math.sin((gt / 1.6) * Math.PI) * 0.62 : 0;
+    a.tail.rotation.x = -0.4 + Math.sin(now * 0.008 + a.phase) * 0.35;   // 尾はのんびり振る
+  }
+}
+function nearestGoatToPet() {   // なでられる一番近いヤギ (大喜び中・休憩中は対象外)。ヤギの pivot は島 local 座標なので自分の z は -600 して比べる (カニと同じ)
+  if (!inW3()) return null;
+  let best = null, bd = GOAT_PET_RANGE;
+  for (const a of goats) {
+    if (a.joyT != null) continue;
+    if (a.restUntil && performance.now() < a.restUntil) continue;
+    const d = Math.hypot(pos.x - a.pivot.position.x, (pos.z - 600) - a.pivot.position.z);
+    if (d <= bd) { bd = d; best = a; }
+  }
+  return best;
+}
+function petGoat(a) {   // なでる: 大喜びを開始してポイントを申告する (カニと同じ)
+  if (!a || a.joyT != null) return;
+  if (a.restUntil && performance.now() < a.restUntil) return;
+  if (!a.heart) {   // ハートは初回のなでなでで用意する (カニと同じく heartTexture を共用)
+    const bb = new THREE.Box3().setFromObject(a.pivot);
+    a.heartY = (bb.max.y - a.pivot.position.y) + 0.2;
+    const heart = new THREE.Sprite(new THREE.SpriteMaterial({ map: heartTexture(), transparent: true, depthWrite: false }));
+    heart.scale.set(0.3, 0.3, 1);
+    heart.position.y = a.heartY;
+    heart.visible = false;
+    a.pivot.add(heart);
+    a.heart = heart;
+  }
+  a.joyT = 0;
+  earnPoints('goat');
+}
+function nearestPetTarget() {   // v5.96: 「なでる」ボタンはカニとヤギで別々に持ち、両方が範囲なら近い方だけ出す。戻り値: 'crab' | 'goat' | null
+  const c = nearestCrabToPet(), g = nearestGoatToPet();
+  if (c && g) {
+    const dc = Math.hypot(pos.x - c.pivot.position.x, (pos.z - 600) - c.pivot.position.z);
+    const dg = Math.hypot(pos.x - g.pivot.position.x, (pos.z - 600) - g.pivot.position.z);
+    return dg < dc ? 'goat' : 'crab';
+  }
+  return c ? 'crab' : (g ? 'goat' : null);
+}
+$('goatBtn').onclick = () => { petGoat(nearestGoatToPet()); };
 // ---------------- v5.92: 楽園の空の緑オーブ ----------------
 // ベラの希望: 「飛行して浮いてる緑色のやつに当たるとパーンとはじけてポイント」。
 // 楽園島の空に緑色の楕円オーブが10個、ゆっくり上下に漂っている。翼で飛行中に
@@ -5719,6 +5900,211 @@ function updateGolf(dt, now) {   // renderLoop から (world3Loaded の時だけ
   gb.onpointerleave = golfRelease;
 }
 $('golfResetBtn').onclick = () => { if (!golfCharging) golfReset(); };
+
+// ---------------- v5.96: 楽園島のバスケットシュート ----------------
+// ベラの希望: 「パターゴルフのあたりにバスケットシュートを作る」。ゴルフグリーンの
+// 北 (島 local (24,-8)) にポール+ボード+リングを立て、スポーン (local (24,-2)) の
+// ボールをゴルフと同じ長押しチャージで打つ。放物線を描いてリングを上から下へ
+// 通ればゴール。お祝いは貝/ゴルフと同じ shellBurst + shellChime、ポイントは
+// /api/points/earn 'basket' (+3pt、日次上限10、サーバー v5.49)。上限の日も
+// お祝いはする (トーストに点数だけ付かない。ゴルフと同じ無言方式)。
+// 物理は数値検証済み (diag/basket596.mjs): 打ち上げ角 52°固定、初速は
+// パワーで 7.2〜10.2 m/s、重力 9.8。スポーン (リングまで水平 6.2m) からの
+// ゴール域はパワー 57.5〜81% (前半はきれいな弧、後半はボードに当てる
+// バンクシュート)、2m 近づくと 26〜48.5%。フルパワーは全部越えて入らない。
+// ポール/ボードに当たり判定 (プレイヤー用) は付けない (ゴルフの旗と同じ飾り)。
+// ボールだけがボード面とポールで跳ね返る。
+const BASKET_RING = { x: 24, z: 591.8 };          // リング中心 (ワールド座標)。島 local では (24, -8.2)
+const BASKET_RING_Y = 2.6;                        // リングの高さ (ゴール下の地面 w3H(24,-8.2)=0.6 + 2.0)
+const BASKET_RING_R = 0.23;                       // リングの見た目の半径
+const BASKET_BOARD = { x: 24, frontZ: 591.5, cy: 2.92, hw: 0.575, hh: 0.4 };   // ボード (ワールド座標: 前面 z / 中心 y / 半幅・半高)
+const BASKET_POLE = { x: 24, z: 591.25, topY: 3.05, r: 0.055 };               // ポール (ワールド座標)。てっぺんはボード裏のアームの高さまで (ボードを越えた弾がポールに当たって入るのを防ぐ)
+const BASKET_SPAWN = { x: 24, z: 598 };           // ボールのスポーン (ワールド座標)。島 local では (24, -2)
+const BASKET_COURT = { cx: 24, cz: 595, hx: 5.5, hz: 7.5 };   // コート範囲 (ワールド座標)。パネルを出す判定に使う
+const BASKET_BALL_R = 0.12;
+const BASKET_ANG = 52 * Math.PI / 180;            // 打ち上げ角 (固定)
+const BASKET_VMIN = 7.2, BASKET_VMAX = 10.2;      // 初速: パワー 0→VMIN、1→VMAX (m/s)
+const BASKET_GRAV = 9.8;
+const BASKET_SCORE_R = 0.36;                      // ゴール判定: リング中心の水平距離 (リング半径+ボールの収まり分)
+const BASKET_CHARGE_MS = 1200;                    // フルチャージまでの長押し (ゴルフと同じ)
+let basketBall = null;        // { x, y, z, vx, vy, vz, mode: 'rest'|'fly'|'roll', scored } (ワールド座標)
+let basketMesh = null;        // ボールのメッシュ (scene にワールド座標で置く。ゴルフと同じ)
+let basketProp = null;        // ゴール一式のグループ (島グループに local 座標で置く)
+let basketShots = 0, basketGoals = 0;
+let basketCharging = 0;       // 0 = 溜めていない。それ以外は溜め始めた時刻
+let basketChargePower = 0;    // いま溜まっているパワー (0..1)
+let basketBusy = false;       // ゴール処理中 (ボールの自動復帰待ち) は打てない
+function basketBallGroundY(x, z) { return groundH(x, z) + BASKET_BALL_R; }
+function buildBasket3(s) {   // loadWorld3 から呼ばれる。s は島グループ (小物は local 座標で置く)
+  if (basketProp) return;
+  const gy = w3H(24, -8.2);   // ゴール下の地面 (0.6 の平地)
+  const g = new THREE.Group();
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x8b95a1, roughness: 0.45, metalness: 0.55 });
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 2.45, 10), poleMat);
+  pole.position.set(24, gy + 1.225, -8.75); g.add(pole);   // てっぺん (gy+2.45=3.05) はアームの高さまで。ボードより上に突き出さない
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.1, 12), poleMat);
+  base.position.set(24, gy + 0.05, -8.75); g.add(base);
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.3), poleMat);
+  arm.position.set(24, 3.08, -8.63); g.add(arm);
+  const board = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.8, 0.06),
+    new THREE.MeshStandardMaterial({ color: 0xf4f6f8, roughness: 0.35 }));
+  board.position.set(24, BASKET_BOARD.cy, -8.53); g.add(board);   // 前面は local z = -8.50 (ワールド 591.5)
+  const sq = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.4, 0.012),
+    new THREE.MeshStandardMaterial({ color: 0xe86a1e, roughness: 0.5 }));
+  sq.position.set(24, 2.86, -8.494); g.add(sq);
+  const mount = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.05, 0.28), poleMat);
+  mount.position.set(24, BASKET_RING_Y - 0.025, -8.35); g.add(mount);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(BASKET_RING_R, 0.018, 10, 24),
+    new THREE.MeshStandardMaterial({ color: 0xd8491f, roughness: 0.4, metalness: 0.3 }));
+  ring.rotation.x = Math.PI / 2;
+  ring.position.set(24, BASKET_RING_Y, -8.2); g.add(ring);
+  const net = new THREE.Mesh(new THREE.CylinderGeometry(0.225, 0.15, 0.3, 10, 3, true),
+    new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: 0.65 }));
+  net.position.set(24, BASKET_RING_Y - 0.16, -8.2); g.add(net);
+  s.add(g);
+  basketProp = g;
+  basketMesh = new THREE.Mesh(new THREE.SphereGeometry(BASKET_BALL_R, 16, 12),
+    new THREE.MeshStandardMaterial({ color: 0xe07b2a, roughness: 0.75 }));
+  scene.add(basketMesh);   // ボールはゴルフと同じく scene にワールド座標で置く
+  basketResetBall();
+}
+function basketResetBall() {   // ボールをスポーンへ戻す (パネルのボタンと、ゴール後の自動復帰で使う)
+  if (!basketBall) basketBall = { x: BASKET_SPAWN.x, y: 0, z: BASKET_SPAWN.z, vx: 0, vy: 0, vz: 0, mode: 'rest', scored: false };
+  const b = basketBall;
+  b.x = BASKET_SPAWN.x; b.z = BASKET_SPAWN.z; b.y = basketBallGroundY(b.x, b.z);
+  b.vx = 0; b.vy = 0; b.vz = 0; b.mode = 'rest'; b.scored = false;
+  if (basketMesh) { basketMesh.visible = true; basketMesh.position.set(b.x, b.y, b.z); }
+}
+function nearBasketCourt() {   // パネルを出す条件: コート範囲のそば (ゴルフの nearGolfGreen と同じ形)
+  if (!inW3() || !basketBall) return false;
+  const dx = Math.max(Math.abs(pos.x - BASKET_COURT.cx) - BASKET_COURT.hx, 0);
+  const dz = Math.max(Math.abs(pos.z - BASKET_COURT.cz) - BASKET_COURT.hz, 0);
+  return Math.hypot(dx, dz) <= 2.0;
+}
+function basketNearBall() {   // 「🏀 うつ」を出す条件: ボールの 1.3m 以内で、ボールが止まっている時 (ゴルフと同じ)
+  return !!(basketBall && basketMesh && basketBall.mode === 'rest' && !basketBusy
+    && inW3() && !lying && !wingMode && flyBird < 0 && !ride && !balloonRide && !bathing
+    && Math.hypot(pos.x - basketBall.x, pos.z - basketBall.z) <= 1.3);
+}
+function updateBasketPanel() {
+  const el = $('basketInfo');
+  if (el) el.textContent = '🏀 バスケットシュート　シュート：' + basketShots + '　ゴール：' + basketGoals;
+}
+function basketShoot(power) {   // キャラの向き (yaw) へ固定角で打つ。前方の式はゴルフと同じ (-sin(yaw), -cos(yaw))
+  const b = basketBall;
+  if (!b || b.mode !== 'rest' || basketBusy) return;
+  const v = BASKET_VMIN + (BASKET_VMAX - BASKET_VMIN) * Math.max(0, Math.min(1, power));
+  const vh = v * Math.cos(BASKET_ANG);
+  b.vx = -Math.sin(yaw) * vh;
+  b.vz = -Math.cos(yaw) * vh;
+  b.vy = v * Math.sin(BASKET_ANG);
+  b.y = basketBallGroundY(b.x, b.z);
+  b.mode = 'fly'; b.scored = false;
+  basketShots++;
+  updateBasketPanel();
+}
+function basketStep(dt) {   // 1ステップ分の物理 (飛行・跳ね返り・ゴール判定・転がり)
+  const b = basketBall; if (!b) return;
+  if (b.mode === 'fly') {
+    const px = b.x, py = b.y, pz = b.z;
+    b.vy -= BASKET_GRAV * dt;
+    b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+    if (!inRegion(b.x, b.z)) { b.x = px; b.z = pz; b.vx *= -0.3; b.vz *= -0.3; }   // 島の外へは出ない (空中の端で軽く跳ね返る)
+    // ボード面での跳ね返り (前面を南向きに、ボール中心が前面+半径まで来たら)
+    if (b.vz < 0 && pz - BASKET_BALL_R > BASKET_BOARD.frontZ && b.z - BASKET_BALL_R <= BASKET_BOARD.frontZ
+      && Math.abs(b.x - BASKET_BOARD.x) <= BASKET_BOARD.hw + BASKET_BALL_R
+      && b.y >= BASKET_BOARD.cy - BASKET_BOARD.hh - BASKET_BALL_R && b.y <= BASKET_BOARD.cy + BASKET_BOARD.hh + BASKET_BALL_R) {
+      b.z = BASKET_BOARD.frontZ + BASKET_BALL_R; b.vz = -b.vz * 0.55; b.vx *= 0.85; b.vy *= 0.9;
+    }
+    // ポールでの跳ね返り (水平の円柱として単純に)
+    {
+      const dx = b.x - BASKET_POLE.x, dz = b.z - BASKET_POLE.z, d = Math.hypot(dx, dz), rr = BASKET_POLE.r + BASKET_BALL_R;
+      if (d > 0.0001 && d < rr && b.y - BASKET_BALL_R < BASKET_POLE.topY) {
+        const nx = dx / d, nz = dz / d;
+        b.x = BASKET_POLE.x + nx * rr; b.z = BASKET_POLE.z + nz * rr;
+        const vn = b.vx * nx + b.vz * nz;
+        if (vn < 0) { b.vx -= 1.55 * vn * nx; b.vz -= 1.55 * vn * nz; }
+      }
+    }
+    // ゴール判定: リングの高さを上から下へ通る瞬間だけ (下から通っても数えない)
+    if (!b.scored && b.vy < 0 && py > BASKET_RING_Y && b.y <= BASKET_RING_Y) {
+      const t = (py - BASKET_RING_Y) / (py - b.y);
+      const xc = px + (b.x - px) * t, zc = pz + (b.z - pz) * t;
+      if (Math.hypot(xc - BASKET_RING.x, zc - BASKET_RING.z) <= BASKET_SCORE_R) {
+        b.scored = true;
+        basketGoal();
+      }
+    }
+    const gy = basketBallGroundY(b.x, b.z);
+    if (b.y <= gy) {
+      b.y = gy;
+      if (b.vy < -1.1) { b.vy = -b.vy * 0.52; b.vx *= 0.78; b.vz *= 0.78; }
+      else { b.vy = 0; b.mode = 'roll'; }
+    }
+  } else if (b.mode === 'roll') {
+    const dec = Math.exp(-1.1 * dt);
+    b.vx *= dec; b.vz *= dec;
+    const nx = b.x + b.vx * dt, nz = b.z + b.vz * dt;
+    if (!inRegion(nx, nz)) { b.vx = 0; b.vz = 0; b.mode = 'rest'; return; }   // 端で止まる (ゴルフと同じ)
+    b.x = nx; b.z = nz;
+    b.y = basketBallGroundY(b.x, b.z);
+    if (Math.hypot(b.vx, b.vz) < 0.08) { b.vx = 0; b.vz = 0; b.mode = 'rest'; }
+  }
+}
+function startBasketParty(added) {   // ゴールのお祝い: リングの場所でキラキラ+チャイム+トースト (貝のお祝いの仕組みを共用)
+  shellBurst(BASKET_RING.x, BASKET_RING_Y + 0.35, BASKET_RING.z, false);
+  shellChime(false);
+  if (added) dollToast('🏀 ゴール！ ★ +' + added + 'pt ゲット！');
+  else dollToast('🏀 ゴール！');
+}
+async function basketGoal() {
+  if (basketBusy) return;
+  basketBusy = true;
+  basketGoals++;
+  updateBasketPanel();
+  let added = 0;
+  try {
+    const { data } = await apiAuth('/api/points/earn', { kind: 'basket' });
+    added = (data && data.added) || 0;
+    if (data) applyPoints(data.points, added);
+  } catch (e) {}   // 通信に失敗してもお祝いとボールの復帰はする (ゴルフと同じ)
+  startBasketParty(added);
+  setTimeout(() => { basketResetBall(); basketBusy = false; }, 1200);
+}
+function updateBasket(dt, now) {   // renderLoop から (world3Loaded の時だけ呼ばれる)
+  if (!basketBall || !basketMesh) return;
+  if (basketCharging) {
+    basketChargePower = Math.min((now - basketCharging) / BASKET_CHARGE_MS, 1);
+    $('basketPowerFill').style.width = (basketChargePower * 100).toFixed(0) + '%';
+  }
+  if (basketBall.mode !== 'rest') {
+    const n = Math.max(1, Math.ceil(dt / (1 / 120)));
+    for (let i = 0; i < n; i++) basketStep(dt / n);
+  }
+  basketMesh.position.set(basketBall.x, basketBall.y, basketBall.z);
+}
+{   // 「🏀 うつ」: 長押しで溜めて、離すと打つ (ゴルフと同じハンドラ方式)
+  const bb = $('basketBtn');
+  bb.onpointerdown = e => {
+    e.preventDefault();
+    if (basketCharging || !basketNearBall()) return;
+    basketCharging = performance.now();
+    basketChargePower = 0;
+    $('basketPower').classList.remove('hidden');
+    $('basketPowerFill').style.width = '0%';
+  };
+  const basketRelease = () => {
+    if (!basketCharging) return;
+    const p = basketChargePower;
+    basketCharging = 0; basketChargePower = 0;
+    $('basketPower').classList.add('hidden');
+    if (p > 0.02) basketShoot(p);
+  };
+  bb.onpointerup = basketRelease;
+  bb.onpointercancel = basketRelease;
+  bb.onpointerleave = basketRelease;
+}
+$('basketResetBtn').onclick = () => { if (!basketCharging) { basketResetBall(); basketShots = 0; basketGoals = 0; updateBasketPanel(); } };
 
 // ---------------- v5.89: 楽園島の山頂滑り台 (ループ付き) ----------------
 // ベラの希望: 「山頂から滑り台を (途中がループする」+「楽園の山から」。
