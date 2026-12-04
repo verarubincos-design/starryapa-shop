@@ -111,7 +111,9 @@
   #hamBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(178,110,36,0.94); color: #fff; border: 1px solid rgba(255,217,160,0.6); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
   #shellBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(190,100,130,0.94); color: #fff; border: 1px solid rgba(255,217,160,0.6); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
   #scopeBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(52,84,120,0.94); color: #fff; border: 1px solid rgba(160,210,255,0.65); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
+  #slideBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(16,138,180,0.94); color: #fff; border: 1px solid rgba(170,235,255,0.65); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
   #golfBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(38,110,52,0.94); color: #fff; border: 1px solid rgba(170,255,180,0.65); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #juiceBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(214,120,32,0.94); color: #fff; border: 1px solid rgba(255,224,160,0.65); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
   #golfPower { position: fixed; left: 50%; transform: translateX(-50%); bottom: 118px; z-index: 17; width: 180px; height: 10px; background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.55); border-radius: 5px; overflow: hidden; }
   #golfPowerFill { height: 100%; width: 0%; background: linear-gradient(90deg, #7dd87d, #ffd94d, #ff7d4d); }
   #golfPanel { position: fixed; left: 50%; transform: translateX(-50%); bottom: 170px; z-index: 17; background: rgba(22,44,26,0.92); border: 1px solid rgba(160,255,170,0.55); border-radius: 10px; padding: 7px 8px 7px 12px; font-size: 13px; color: #fff; display: flex; gap: 10px; align-items: center; }
@@ -173,7 +175,7 @@
 <div id="authScreen" class="screen">
   <div class="card">
     <h1>StarryApa</h1>
-    <div class="sub">みんなで歩ける小さなお店（v5.87）</div>
+    <div class="sub">みんなで歩ける小さなお店（v5.89）</div>
     <div class="tabs">
       <button id="tabLogin" class="active">ログイン</button>
       <button id="tabRegister">新規登録</button>
@@ -280,8 +282,10 @@
 <button id="hamBtn" class="hidden">🌴 ハンモックで寝る</button>
 <button id="shellBtn" class="hidden">🐚 貝をひろう</button>
 <button id="scopeBtn" class="hidden">🔭 望遠鏡をのぞく</button>
+<button id="slideBtn" class="hidden">🛝 すべる</button>
 <button id="scopeExitBtn" class="hidden">🔭 やめる</button>
 <button id="golfBtn" class="hidden">⛳ うつ</button>
+<button id="juiceBtn" class="hidden">🍹 ジュースを飲む</button>
 <div id="golfPower" class="hidden"><div id="golfPowerFill"></div></div>
 <div id="golfPanel" class="hidden"><span id="golfInfo">⛳ パターゴルフ</span><button id="golfResetBtn">ボールを戻す</button></div>
 <div id="scopeVignette" class="hidden"></div>
@@ -549,6 +553,15 @@ const leisureBusy = { flower: false, hammock: false, swim: false, scope: false }
 let leisureFlowerWalk = false;   // updatePetals3 の feed が毎フレーム入れる: 花畑の中にいて空を飛んでいない (v5.82: 歩かなくてもポイント対象。変数名は v5.79 のまま)
 let selfSwimming = false;        // renderLoop が毎フレーム入れる: 自分が泳いでいる (背泳ぎ含む)
 let leisureLast = null;
+// v5.88: 売店ジュースの継続ポイント (ベラの希望「売店にあるジュースを飲むとしばらくの間継続ポイントに」)。
+// 飲むと JUICE_SECONDS 秒のバフがつき、バフ中は場所・行動によらず下の leisureTick が JUICE_NEED 秒ごとに
+// +1pt 払う (kind 'juice'、日次上限40 はサーバー v5.45 側)。残り時間もバンクもこの端末のメモリだけ
+// (リロードで消える)。飲むボタンと判定は v5.88 ブロック (売店の小屋のそば) 側。
+const JUICE_NEED = 15;        // バフ中、+1pt までに必要な秒数
+const JUICE_SECONDS = 300;    // バフの持続時間 (5分)
+let juiceLeft = 0;            // バフの残り秒数。0 = バフなし
+let juiceBank = 0;            // バフ中の秒数バンク
+let juiceBusy = false;        // 送信中フラグ (leisureBusy と同じ役割)
 async function leisureEarn(kind) {
   leisureBusy[kind] = true;
   try {
@@ -559,6 +572,17 @@ async function leisureEarn(kind) {
     leisureBank[kind] += LEISURE_NEED[kind];   // 失敗: バンクを戻して次の tick で再送する
   }
   leisureBusy[kind] = false;
+}
+async function juiceEarn() {
+  juiceBusy = true;
+  try {
+    const { data } = await apiAuth('/api/points/earn', { kind: 'juice' });
+    if (data && data.added) applyPoints(data.points, data.added);
+    else { juiceLeft = 0; juiceBank = 0; dollToast('今日のジュースポイントはここまでだよ'); }   // added=0 = 日次上限 → その時点でバフ終了
+  } catch (e) {
+    juiceBank += JUICE_NEED;   // 失敗: バンクを戻して次の tick で再送する (leisureEarn と同じ)
+  }
+  juiceBusy = false;
 }
 function leisureTick(nowMs) {
   if (!me) { leisureLast = nowMs; return; }   // ログイン前は何もしない
@@ -574,6 +598,13 @@ function leisureTick(nowMs) {
       leisureBank[kind] -= LEISURE_NEED[kind];
       leisureEarn(kind);
     }
+  }
+  // v5.88: ジュースのバフ中は場所・行動によらず、この ticker でだけ貯める (二重駆動しない)
+  if (juiceLeft > 0) {
+    juiceLeft -= dt;
+    juiceBank += dt;
+    if (!juiceBusy && juiceBank >= JUICE_NEED) { juiceBank -= JUICE_NEED; juiceEarn(); }
+    if (juiceLeft <= 0) { juiceLeft = 0; juiceBank = 0; dollToast('🍹 ジュースの効果が切れた'); }
   }
 }
 setInterval(() => leisureTick(performance.now()), 1000);
@@ -3493,10 +3524,11 @@ function renderLoop() {
   rafId = requestAnimationFrame(renderLoop);
   const dt = Math.min(clock.getDelta(), 0.05);
   if (scopeMode && scopeShouldExit()) exitScope();   // v5.83: 望遠鏡を覗いたままエリア移動・状態変化したら必ず離れる (ビネットが残らないように)
+  if (sliding && slideShouldCancel()) endSlide();   // v5.89: 滑走中にエリア移動・状態変化したら必ず滑走を畳む (操作不能のまま残らないように)
   // 移動
   let mx = 0, mz = 0;
-  const fwd = (craneOpen || quizOpen || bossFight || ride || balloonRide || bathing || flyBird >= 0 || scopeMode) ? 0 : (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - stickVec.y;
-  const str = (craneOpen || quizOpen || bossFight || ride || balloonRide || bathing || flyBird >= 0 || scopeMode) ? 0 : (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + stickVec.x;
+  const fwd = (craneOpen || quizOpen || bossFight || ride || balloonRide || bathing || flyBird >= 0 || scopeMode || sliding) ? 0 : (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - stickVec.y;
+  const str = (craneOpen || quizOpen || bossFight || ride || balloonRide || bathing || flyBird >= 0 || scopeMode || sliding) ? 0 : (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + stickVec.x;
   if (scopeMode && scopeMoveIntent()) exitScope();   // v5.83: 望遠鏡を覗いている時に歩こうとしたら離れる (そのフレームは上の条件で移動しない)
   if (lying && (fwd !== 0 || str !== 0 || dashTouch)) standUpFromHammock();   // v5.68: ハンモックで寝ていたら、動いた瞬間に起きる
   const sin = Math.sin(yaw), cos = Math.cos(yaw);
@@ -3558,6 +3590,8 @@ function renderLoop() {
     updateFlight(dt);   // v5.13: 怪鳥で飛行中
   } else if (tumble) {
     updateTumble(dt);   // v5.42: 冒険の山で転げ落ち中
+  } else if (sliding) {
+    updateSlide(dt);   // v5.89: 滑り台を滑走中 (経路に沿って自動で進む)
   } else if (wingMode) {
     updateWings(dt);   // v5.33: 翼で飛行中
   } else rideY = 0;
@@ -3749,6 +3783,11 @@ function renderLoop() {
     if (lying) {   // v5.68: ハンモックで寝ている姿勢 (エモートの傾きは使わない)
       selfSwimming = false;   // v5.79: 寝ている間は泳いでいない
       applyLiePose(selfAvatar, lying.h, now);
+    } else if (sliding && slidePose) {   // v5.89: 滑走中は経路フレームそのままの姿勢 (ループでは逆さまになる)。group は無回転にして inner にフレームのクォータニオンを載せる (通常分岐が inner.rotation を毎フレーム全上書きするので残留しない)
+      selfSwimming = false;   // 滑っている間は泳いでいない (着水後に位置判定で泳ぎへ移る)
+      selfAvatar.group.position.set(slidePose.x, slidePose.y, slidePose.z);
+      selfAvatar.group.rotation.set(0, 0, 0);
+      selfAvatar.inner.quaternion.copy(slidePose.q);
     } else if ((selfSwimming = updateSwimPose(selfAvatar, pos.x, pos.z, yaw, now, dt, selfSpeed, wingMode || flyBird >= 0 || ride || balloonRide || bathing))) {   // v5.76: 水の中ではクロール (飛行中は泳がない)。v5.79: 戻り値をのんびりポイント用に記録 (背泳ぎ中も true)
     } else {
       selfAvatar.group.position.set(pos.x, groundHS(pos.x, pos.z) + rideY + sfx.yOff, pos.z);
@@ -4184,7 +4223,7 @@ async function leaveRoom() {
   stopRoomLoops();
   setMusic(false);
   try { await apiAuth('/api/leave', {}); } catch (e) {}
-  for (const el of ['room', 'count', 'topRight', 'chatLog', 'chatBar', 'emoteBar', 'menuPanel', 'helpCard', 'boardBtn', 'boardPanel', 'fwBtn', 'craneBtn', 'cranePanel', 'rideBtn', 'balBtn', 'bathBtn', 'birdBtn', 'flyPad', 'milkBtn', 'mofuBtn', 'milkPanel', 'hugBtn', 'chuBtn', 'parBtn', 'hamBtn', 'shellBtn', 'scopeBtn', 'scopeExitBtn', 'golfBtn', 'golfPanel', 'golfPower']) $(el).classList.add('hidden');
+  for (const el of ['room', 'count', 'topRight', 'chatLog', 'chatBar', 'emoteBar', 'menuPanel', 'helpCard', 'boardBtn', 'boardPanel', 'fwBtn', 'craneBtn', 'cranePanel', 'rideBtn', 'balBtn', 'bathBtn', 'birdBtn', 'flyPad', 'milkBtn', 'mofuBtn', 'milkPanel', 'hugBtn', 'chuBtn', 'parBtn', 'hamBtn', 'shellBtn', 'juiceBtn', 'scopeBtn', 'scopeExitBtn', 'slideBtn', 'golfBtn', 'golfPanel', 'golfPower']) $(el).classList.add('hidden');
   for (const [, r] of remotes) scene.remove(r.group);
   remotes.clear();
   if (selfAvatar) selfAvatar.group.visible = false;
@@ -4192,7 +4231,7 @@ async function leaveRoom() {
 }
 $('btnLeave').onclick = leaveRoom;
 $('btnLogout2').onclick = async () => { await leaveRoom(); await doLogout(); };
-$('btnReset').onclick = () => { if (flyBird >= 0) { apiAuth('/api/bird', { bird: flyBird, off: true }).catch(() => {}); flyBird = -1; fly = null; flyPhase = ''; $('flyPad').classList.add('hidden'); } ride = null; balloonRide = false; bathing = false; rideY = 0; pos.x = START.x; pos.z = START.z; lookAtStart(); syncBgmArea(); };
+$('btnReset').onclick = () => { if (flyBird >= 0) { apiAuth('/api/bird', { bird: flyBird, off: true }).catch(() => {}); flyBird = -1; fly = null; flyPhase = ''; $('flyPad').classList.add('hidden'); } ride = null; balloonRide = false; bathing = false; sliding = null; slidePose = null; rideY = 0; pos.x = START.x; pos.z = START.z; lookAtStart(); syncBgmArea(); };
 $('btnMenu').onclick = () => $('menuPanel').classList.toggle('hidden');
 $('btnHelp').onclick = () => { $('helpCard').classList.remove('hidden'); $('menuPanel').classList.add('hidden'); };
 $('btnCloseHelp').onclick = () => $('helpCard').classList.add('hidden');
@@ -4344,7 +4383,7 @@ $('boardInput').addEventListener('keydown', e => {
   else if (e.key === 'Escape') $('boardInput').blur();
 });
 setInterval(() => {
-  if (!inRoom) { $('scopeBtn').classList.add('hidden'); $('scopeExitBtn').classList.add('hidden'); $('boardBtn').classList.add('hidden'); $('fwBtn').classList.add('hidden'); $('craneBtn').classList.add('hidden'); $('rideBtn').classList.add('hidden'); $('balBtn').classList.add('hidden'); $('bathBtn').classList.add('hidden'); $('birdBtn').classList.add('hidden'); $('flyPad').classList.add('hidden'); $('wingBtn').classList.add('hidden'); $('wingPad').classList.add('hidden'); $('milkBtn').classList.add('hidden'); $('mofuBtn').classList.add('hidden'); $('hugBtn').classList.add('hidden'); $('chuBtn').classList.add('hidden'); $('gateBtn').classList.add('hidden'); $('parBtn').classList.add('hidden'); $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden'); $('golfBtn').classList.add('hidden'); $('golfPanel').classList.add('hidden'); $('golfPower').classList.add('hidden'); $('mazeBtn').classList.add('hidden'); $('hintBtn').classList.add('hidden'); $('treeBtn').classList.add('hidden'); $('stoneBtn').classList.add('hidden'); $('fishBtn').classList.add('hidden'); $('fishEatBtn').classList.add('hidden'); $('prayBtn').classList.add('hidden'); $('careBtn').classList.add('hidden'); $('drinkBtn').classList.add('hidden'); return; }
+  if (!inRoom) { $('scopeBtn').classList.add('hidden'); $('scopeExitBtn').classList.add('hidden'); $('slideBtn').classList.add('hidden'); $('boardBtn').classList.add('hidden'); $('fwBtn').classList.add('hidden'); $('craneBtn').classList.add('hidden'); $('rideBtn').classList.add('hidden'); $('balBtn').classList.add('hidden'); $('bathBtn').classList.add('hidden'); $('birdBtn').classList.add('hidden'); $('flyPad').classList.add('hidden'); $('wingBtn').classList.add('hidden'); $('wingPad').classList.add('hidden'); $('milkBtn').classList.add('hidden'); $('mofuBtn').classList.add('hidden'); $('hugBtn').classList.add('hidden'); $('chuBtn').classList.add('hidden'); $('gateBtn').classList.add('hidden'); $('parBtn').classList.add('hidden'); $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden'); $('juiceBtn').classList.add('hidden'); $('golfBtn').classList.add('hidden'); $('golfPanel').classList.add('hidden'); $('golfPower').classList.add('hidden'); $('mazeBtn').classList.add('hidden'); $('hintBtn').classList.add('hidden'); $('treeBtn').classList.add('hidden'); $('stoneBtn').classList.add('hidden'); $('fishBtn').classList.add('hidden'); $('fishEatBtn').classList.add('hidden'); $('prayBtn').classList.add('hidden'); $('careBtn').classList.add('hidden'); $('drinkBtn').classList.add('hidden'); return; }
   const d = Math.hypot(pos.x - BOARD_POS.x, pos.z - BOARD_POS.z);
   $('boardBtn').classList.toggle('hidden', d > 2.6 || flyBird >= 0 || wingMode);   // v5.38: 翼で飛行中は出さない (翼パッドとかぶる)
   const df = Math.hypot(pos.x - FW_POS.x, pos.z - FW_POS.z);
@@ -4395,7 +4434,7 @@ setInterval(() => {
   }
   // v5.33: 翼を持っている人だけ「とぶ」ボタン (常設ボタンは増やさない。他の乗り物に乗っている間は出さない)
   const wb = $('wingBtn');
-  const canWing = !!(me && me.wings) && flyBird < 0 && !ride && !balloonRide && !bathing && !craneOpen && !milkOpen && !quizOpen && !bossFight && !scopeMode;   // v5.45: クイズ・ボス戦中は飛ばない。v5.83: 望遠鏡を覗いている間も出さない
+  const canWing = !!(me && me.wings) && flyBird < 0 && !ride && !balloonRide && !bathing && !craneOpen && !milkOpen && !quizOpen && !bossFight && !scopeMode && !sliding;   // v5.45: クイズ・ボス戦中は飛ばない。v5.83: 望遠鏡を覗いている間も出さない。v5.89: 滑走中も出さない
   wb.classList.toggle('hidden', !canWing);
   if (canWing) wb.textContent = wingMode ? '🪽 おりる' : '🪽 とぶ';
   // v5.42: 冒険ワールドのボタン (近づいた時だけ出す。常設ボタンは増やさない)
@@ -4407,7 +4446,7 @@ setInterval(() => {
     if (quizOpen) closeQuiz(); if (fishState) fishState = null;
     const pb2 = $('parBtn');
     pb2.textContent = '🏘 街へ戻る';
-    pb2.classList.toggle('hidden', Math.hypot(pos.x - GATE_PAR_ISLE.x, pos.z - GATE_PAR_ISLE.z) > 3.4 || wingMode || flyBird >= 0 || ride || balloonRide || bathing || craneOpen);
+    pb2.classList.toggle('hidden', Math.hypot(pos.x - GATE_PAR_ISLE.x, pos.z - GATE_PAR_ISLE.z) > 3.4 || wingMode || flyBird >= 0 || ride || balloonRide || bathing || craneOpen || sliding);
     const hb = $('hamBtn');
     if (lying) { hb.textContent = '🌅 起きる'; hb.classList.remove('hidden'); }
     else {
@@ -4416,25 +4455,27 @@ setInterval(() => {
     }
     $('shellBtn').classList.toggle('hidden', !(!lying && shellState && shellState.active && Math.hypot(pos.x - shellState.x, pos.z - shellState.z) < 1.6));
     $('scopeBtn').classList.toggle('hidden', scopeMode || !nearScope());   // v5.83: 展望デッキの望遠鏡 (デッキの上で望遠鏡のそばにいる時だけ)
+    $('slideBtn').classList.toggle('hidden', !nearSlideStart());   // v5.89: 山頂滑り台の入口 (デッキ脇の入口のそば・デッキの高さにいる時だけ)
     // v5.85: パターゴルフのパネルと打つボタン (グリーンのそば / ボールのそばにいる時だけ。溜め中はボタンを隠さない)
     const gNear = nearGolfGreen();
     $('golfPanel').classList.toggle('hidden', !gNear);
     if (gNear) updateGolfPanel();
     $('golfBtn').classList.toggle('hidden', !(golfCharging || golfNearBall()));
     $('golfPower').classList.toggle('hidden', !golfCharging);
+    $('juiceBtn').classList.toggle('hidden', !nearJuice());   // v5.88: 売店カウンターの前だけ
   } else if (!inW2()) {
     gb.textContent = '🌀 ゲートに入る';
     gb.classList.toggle('hidden', Math.hypot(pos.x - GATE_TOWN.x, pos.z - GATE_TOWN.z) > 3.2 || wingMode || flyBird >= 0 || ride || balloonRide || bathing || craneOpen);
     const pb2 = $('parBtn');   // v5.68: 楽園ゲート。v5.73: 町の南端へ移設
     pb2.textContent = (PARADISE_OPEN || (me && me.isHost)) ? '🏝 楽園へ行く' : '🏝 楽園ゲート（まだ開いてない）';   // v5.69: 閉じている間はその旨を表示。v5.70: 店主には通常の「楽園へ行く」を出す
     pb2.classList.toggle('hidden', Math.hypot(pos.x - GATE_PAR_TOWN.x, pos.z - GATE_PAR_TOWN.z) > 3.2 || wingMode || flyBird >= 0 || ride || balloonRide || bathing || craneOpen);
-    $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden'); $('scopeBtn').classList.add('hidden'); $('golfBtn').classList.add('hidden'); $('golfPanel').classList.add('hidden'); $('golfPower').classList.add('hidden');
+    $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden'); $('juiceBtn').classList.add('hidden'); $('scopeBtn').classList.add('hidden'); $('slideBtn').classList.add('hidden'); $('golfBtn').classList.add('hidden'); $('golfPanel').classList.add('hidden'); $('golfPower').classList.add('hidden');
     $('mazeBtn').classList.add('hidden'); $('hintBtn').classList.add('hidden'); $('treeBtn').classList.add('hidden'); $('stoneBtn').classList.add('hidden'); $('fishBtn').classList.add('hidden'); $('fishEatBtn').classList.add('hidden'); $('prayBtn').classList.add('hidden'); $('careBtn').classList.add('hidden'); $('drinkBtn').classList.add('hidden');
     if (quizOpen) closeQuiz(); if (fishState) fishState = null;   // v5.45: 町にいる間は試練と釣りを畳む
   } else {
     gb.textContent = '🌀 町へもどる';
     gb.classList.toggle('hidden', Math.hypot(pos.x - GATE_W2.x, pos.z - GATE_W2.z) > 3.4 || wingMode || flyBird >= 0 || bossFight || quizOpen);
-    $('parBtn').classList.add('hidden'); $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden'); $('scopeBtn').classList.add('hidden'); $('golfBtn').classList.add('hidden'); $('golfPanel').classList.add('hidden'); $('golfPower').classList.add('hidden');   // v5.68
+    $('parBtn').classList.add('hidden'); $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden'); $('juiceBtn').classList.add('hidden'); $('scopeBtn').classList.add('hidden'); $('slideBtn').classList.add('hidden'); $('golfBtn').classList.add('hidden'); $('golfPanel').classList.add('hidden'); $('golfPower').classList.add('hidden');   // v5.68
     const mb = $('mazeBtn');
     mb.textContent = inMaze() ? '🌀 迷宮から出る' : '🌀 迷宮に入る';
     mb.classList.toggle('hidden', !(inMaze() || (Math.hypot(pos.x - MAZE_DOOR.x, pos.z - MAZE_DOOR.z) < 2.6 && selfStandY > -5)) || wingMode || bossFight || quizOpen);
@@ -4834,6 +4875,7 @@ async function loadWorld3() {
     buildTelescope3(world3Group);   // v5.83: 展望デッキの望遠鏡 (部品で組む小道具)
     buildShellProps();
     buildGolf3(world3Group);   // v5.85: パターゴルフのグリーン一式 (部品で組む)
+    buildSlide3(world3Group);   // v5.89: 山頂滑り台 (ループ付き) のシュート一式 (部品で組む)
     world3Loaded = true;
     if (!shellState) spawnShell(performance.now());
   } catch (e) { console.warn('world3 load failed', e); }
@@ -5290,6 +5332,25 @@ $('shellBtn').onclick = async () => {
   shellPickBusy = false;
 };
 
+// ---------------- v5.88: 楽園島の売店ジュース ----------------
+// ベラの希望: 「売店にあるジュースを飲むとしばらくの間継続ポイントに」。
+// 売店は浜の小屋 (島 local (-8, 34)、「南国ジュース」の看板)。前面は local +z (南) 側で、
+// カウンターは W3_BOXES の [-9.9, -6.1, 634.9, 635.5] (ワールド座標) なので、
+// 前面スポットはその中心 (ワールド (-8, 635.2))。カウンターの前に立つと
+// 「🍹 ジュースを飲む」が出て、飲むと5分間の継続ポイントバフ (15秒ごとに +1pt)。
+// 計測と送信は のんびりポイントと同じ ticker (leisureTick 内の juiceLeft / juiceBank / juiceEarn) が
+// 駆動する。状態はこの端末だけ (他の人には同期しない、貝と同じ方式)。
+const JUICE_SPOT = { x: -8, z: 635.2 };   // ワールド座標: 小屋カウンターの前面中心
+function nearJuice() {   // ジュースのボタンが出る条件: 楽園島でカウンターの前にいる時だけ
+  return inW3() && Math.hypot(pos.x - JUICE_SPOT.x, pos.z - JUICE_SPOT.z) <= 2.2;
+}
+function drinkJuice() {   // 飲む。バフ中にもう一度飲むと残り時間は満タンの5分に戻る
+  juiceLeft = JUICE_SECONDS;
+  juiceBank = 0;
+  dollToast('🍹 ジュースを飲んだ！ しばらくポイントが入り続けるよ');
+}
+$('juiceBtn').onclick = () => { if (nearJuice()) drinkJuice(); };
+
 // ---------------- v5.85: 楽園島のパターゴルフ ----------------
 // ベラの希望: 「開いている場所にパターゴルフ出来ないかな」。
 // 置き場所は島の東の草地 (local (24,4)、12×5m): 花畑 (中心 (-12,10) r9)・ラグーン・丘・小屋・
@@ -5481,6 +5542,239 @@ function updateGolf(dt, now) {   // renderLoop から (world3Loaded の時だけ
   gb.onpointerleave = golfRelease;
 }
 $('golfResetBtn').onclick = () => { if (!golfCharging) golfReset(); };
+
+// ---------------- v5.89: 楽園島の山頂滑り台 (ループ付き) ----------------
+// ベラの希望: 「山頂から滑り台を (途中がループする」+「楽園の山から」。
+// 経路 (島 local): 入口は展望デッキの西脇 (-23.8, -10.5) (デッキ上面 6.03 と同じ高さの丘の頂上、
+// 望遠鏡 (local (-20,-16)・その当たり判定) とも登り道とも重ならない)。そこから真南 (x=-23.8 の
+// 一平面) を滑り降り、花畑 (中心 (-12,10) r9) の西とハンモック (-30, 9.8) の東の間を通り、
+// 平地で半径 1.6m の縦ループを1回転し、水平なターンで南西へ向きを変え、浜を一直線に下って
+// 南西の海 (local (-41.5, 35.5)、深さ 0.44m の泳げる浅瀬) へ水しぶきで着水する。
+// 着地は砂浜ではなく着水を選んだ: 終端の状態は「滑走フラグを全部下ろす」だけで、泳ぎ/水遊びは
+// 位置だけで決まる既存の仕組み (v5.76) がそのまま引き継ぐので、後始末が一番きれいなため。
+// 全長 64.1m、滑走は約 10.8 秒 (ループ入口が最速 10.6m/s、終端はゆるやかに停止)。
+// 経路は「平面の組み合わせ」で設計してある (直滑降=1つの縦平面 / ループ=同じ平面 / ターン=水平 /
+// 浜=1つの縦平面)。フレームの up はループ内は平行移動 (parallel transport) が正確で、それ以外は
+// ワールド up の接線への射影がロール 0 になる。両者はループ前後で一致するので、入口/出口の
+// 1.5m でブレンドする (diag/slide589.mjs で実測: ループ頂点で up・世界の上 = -1.000、
+// ループ外のロールは全区間 0.00 度)。
+// シュートは three.js の部品 (リボン+支柱+入口アーチ) で組み、当たり判定は付けない (ベンチと同じ
+// すり抜け装飾)。他の人には位置と ry (高さ) が従来の中継で伝わり、ループで逆さまになる回転
+// そのものは本人の画面だけ (サーバーの中継は広げない)。
+const SLIDE_START = { x: -23.8, z: 589.5 };   // 入口 (ワールド座標)。島 local では (-23.8, -10.5)
+const SLIDE_LOOP_R = 1.6;                     // ループの半径
+let sliding = null;          // 滑走中だけ { s } (s = 進んだ距離 m)
+let slidePath = null;        // { pts, tan, up, cum, total, loopIn, loopOut, knots } (local 座標の表。buildSlide3 で作る)
+let slidePose = null;        // 自分のアバター用の現在フレーム { x, y, z (ワールド), q }
+function slideControlPoints() {   // 制御点 (local)。y は地形 +0.15 (シュートに足を載せる高さ)
+  const T = (x, z) => new THREE.Vector3(x, w3H(x, z) + 0.15, z);
+  const pts = [];
+  for (const z of [-10.5, -8.5, -6, -3.5, -1, 1.5, 4.5, 9]) pts.push(T(-23.8, z));   // 直滑降 (x=-23.8 の一平面)
+  const E = T(-23.8, 11);                       // ループ入口 = ループの真下
+  pts.push(E);
+  for (let d = 15; d < 360; d += 15) {          // ループ (真南の縦平面内の円。中心は E の真上)
+    const ph = d * Math.PI / 180;
+    pts.push(new THREE.Vector3(E.x, E.y + SLIDE_LOOP_R * (1 - Math.cos(ph)), E.z + SLIDE_LOOP_R * Math.sin(ph)));
+  }
+  pts.push(E.clone());                          // ループ出口 (= 入口と同じ点)
+  pts.push(T(-23.8, 14));                       // ランアウト (ループが終わるまで平面を保つ)
+  pts.push(T(-24.3, 15));                       // 水平ターン (高さ一定)
+  pts.push(T(-25.6, 18.6));
+  pts.push(T(-31.1, 24.4));                     // 浜の下り (平面図で一直線)
+  pts.push(T(-36.6, 30.2));
+  pts.push(T(-39.7, 33.5));                     // 汀の棚 (地形の張り出しに沿わせる)
+  pts.push(T(-40.8, 34.8));
+  pts.push(T(-41.5, 35.5));                     // 終端 (海の中)
+  return pts;
+}
+function buildSlidePath() {   // centripetal Catmull-Rom で密にサンプリングし、弧長表とフレーム (接線/up) を作る
+  const ctrl = slideControlPoints();
+  const loopSegIn = 8, loopSegOut = 32;   // E を始点とする区間 / E2 (出口) を始点とする区間の番号 (制御点の並び: 直滑降8 + E + ループ23 + E2 + …)
+  const lerpV = (a, b, t, out) => out.set(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
+  const crPoint = (p0, p1, p2, p3, t, out) => {   // Barry–Goldman (alpha=0.5)。点間隔が不揃いでも暴れない
+    const dt = (a, b) => Math.max(1e-4, Math.sqrt(a.distanceTo(b)));
+    const t1 = dt(p0, p1), t2 = t1 + dt(p1, p2), t3 = t2 + dt(p2, p3), tt = t1 + (t2 - t1) * t;
+    const A1 = lerpV(p0, p1, tt / t1, new THREE.Vector3()), A2 = lerpV(p1, p2, (tt - t1) / (t2 - t1), new THREE.Vector3()), A3 = lerpV(p2, p3, (tt - t2) / (t3 - t2), new THREE.Vector3());
+    const B1 = lerpV(A1, A2, tt / t2, new THREE.Vector3()), B2 = lerpV(A2, A3, (tt - t1) / (t3 - t1), new THREE.Vector3());
+    return lerpV(B1, B2, (tt - t1) / (t2 - t1), out);
+  };
+  const pts = [], segs = [];
+  for (let i = 0; i < ctrl.length - 1; i++) {
+    const p0 = ctrl[Math.max(0, i - 1)], p1 = ctrl[i], p2 = ctrl[i + 1], p3 = ctrl[Math.min(ctrl.length - 1, i + 2)];
+    const n = Math.max(2, Math.ceil(p1.distanceTo(p2) / 0.1));
+    for (let k = 0; k < n; k++) { pts.push(crPoint(p0, p1, p2, p3, k / n, new THREE.Vector3())); segs.push(i); }
+  }
+  pts.push(ctrl[ctrl.length - 1].clone()); segs.push(ctrl.length - 2);
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + pts[i].distanceTo(pts[i - 1]));
+  const total = cum[cum.length - 1];
+  let loopIn = 0, loopOut = total;
+  for (let i = 0; i < pts.length; i++) { if (segs[i] === loopSegIn) { loopIn = cum[i]; break; } }
+  for (let i = 0; i < pts.length; i++) { if (segs[i] === loopSegOut) { loopOut = cum[i]; break; } }
+  const tan = [], up = [];
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+    tan.push(new THREE.Vector3().subVectors(b, a).normalize());
+  }
+  const q = new THREE.Quaternion();
+  let u = new THREE.Vector3(0, 1, 0).addScaledVector(tan[0], -tan[0].y).normalize();   // 接線に直交させた世界の上
+  up.push(u.clone());
+  for (let i = 1; i < pts.length; i++) {   // 平行移動: 接線の変化と同じ最小回転で up を運ぶ (ループでは正確に逆さまになる)
+    q.setFromUnitVectors(tan[i - 1], tan[i]);
+    u = up[i - 1].clone().applyQuaternion(q);
+    u.addScaledVector(tan[i], -u.dot(tan[i])).normalize();
+    up.push(u);
+  }
+  // ループの外では「ワールド up の射影」(ロール 0) に寄せる。ループ前後 1.5m でブレンド
+  const projUp = t => { if (Math.abs(t.y) > 0.98) return null; return new THREE.Vector3(-t.x * t.y, 1 - t.y * t.y, -t.z * t.y).normalize(); };
+  const ss01 = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+  for (let i = 0; i < pts.length; i++) {
+    const s = cum[i];
+    let b = (s > loopIn - 0.75 && s < loopOut + 0.75) ? 1 : 0;
+    if (s >= loopIn - 2.25 && s <= loopIn - 0.75) b = ss01((s - (loopIn - 2.25)) / 1.5);
+    if (s >= loopOut + 0.75 && s <= loopOut + 2.25) b = 1 - ss01((s - (loopOut + 0.75)) / 1.5);
+    if (b >= 1) continue;
+    const p = projUp(tan[i]); if (!p) continue;
+    if (b <= 0) { up[i] = p; continue; }
+    const c = Math.max(-1, Math.min(1, p.dot(up[i])));
+    if (c > 0.9995) up[i] = p.lerp(up[i], b).normalize();
+    else { const om = Math.acos(c), so = Math.sin(om); up[i] = p.multiplyScalar(Math.sin((1 - b) * om) / so).addScaledVector(up[i], Math.sin(b * om) / so).normalize(); }
+  }
+  const knots = [[0, 3.2], [5, 7.6], [Math.max(6, loopIn - 4), 9.6], [loopIn, 10.6], [(loopIn + loopOut) / 2, 10.6], [loopOut, 9.8], [loopOut + 8, 8.0], [total - 10, 6.2], [total - 3.5, 2.6], [total, 0.8]];
+  slidePath = { pts, tan, up, cum, total, loopIn, loopOut, knots };
+}
+function slideSpeedAt(s) {   // 速さのプロファイル (m/s)。ループ入口が最速、終端はゆるやかに
+  const K = slidePath.knots;
+  if (s <= K[0][0]) return K[0][1];
+  for (let i = 1; i < K.length; i++) {
+    if (s <= K[i][0]) {
+      let t = (s - K[i - 1][0]) / Math.max(0.001, K[i][0] - K[i - 1][0]);
+      t = t * t * (3 - 2 * t);
+      return K[i - 1][1] + (K[i][1] - K[i - 1][1]) * t;
+    }
+  }
+  return K[K.length - 1][1];
+}
+let _sfT = null, _sfU = null, _sfR = null, _sfM = null;   // 作業用バッファは初回利用時に作る (モジュールのトップレベルでは THREE を呼ばない)
+function slideTemps() { if (!_sfT) { _sfT = new THREE.Vector3(); _sfU = new THREE.Vector3(); _sfR = new THREE.Vector3(); _sfM = new THREE.Matrix4(); } }
+function slideFrameAt(s) {   // 距離 s の点とフレーム (local)。戻り値の p は使い回しバッファ
+  slideTemps();
+  const P = slidePath, cum = P.cum;
+  let lo = 0, hi = cum.length - 1;
+  while (lo < hi - 1) { const mid = (lo + hi) >> 1; if (cum[mid] <= s) lo = mid; else hi = mid; }
+  const t = Math.max(0, Math.min(1, (s - cum[lo]) / Math.max(1e-6, cum[lo + 1] - cum[lo])));
+  const p = P.pts[lo].clone().lerp(P.pts[lo + 1], t);
+  _sfT.copy(P.tan[lo]).lerp(P.tan[lo + 1], t).normalize();
+  _sfU.copy(P.up[lo]).lerp(P.up[lo + 1], t);
+  _sfU.addScaledVector(_sfT, -_sfU.dot(_sfT)).normalize();   // 接線と直交させ直す
+  return { p, t: _sfT, u: _sfU };
+}
+function slideQuat(t, u) {   // フレーム (接線=前、up=上) から人形の姿勢クォータニオンを作る
+  slideTemps();
+  _sfR.crossVectors(u, t).normalize();   // 右 = up × 接線
+  _sfM.makeBasis(_sfR, u, t);
+  return new THREE.Quaternion().setFromRotationMatrix(_sfM);
+}
+function nearSlideStart() {   // 滑るボタンが出る条件: 楽園島で、入口のそばに、デッキの高さで立っている時だけ
+  return !!slidePath && inW3() && !sliding && !wingMode && flyBird < 0 && !ride && !balloonRide && !bathing && !lying && !scopeMode
+    && selfStandY > 5.5 && Math.hypot(pos.x - SLIDE_START.x, pos.z - SLIDE_START.z) <= 1.8;
+}
+function startSlide() {
+  if (!nearSlideStart()) return;
+  sliding = { s: 0 };
+  pos.x = SLIDE_START.x; pos.z = SLIDE_START.z; selfStandY = groundH(pos.x, pos.z);   // 入口に寄せる
+  const f = slideFrameAt(0);
+  yaw = Math.atan2(-f.t.x, -f.t.z);   // 滑り出しの向き (カメラは通常追随のまま、この向きで固定される)
+  updateSlide(0);
+}
+function updateSlide(dt) {   // renderLoop の乗り物チェーンから呼ばれる。経路に沿って pos と姿勢を進める
+  sliding.s += slideSpeedAt(sliding.s) * dt;
+  if (sliding.s >= slidePath.total) { finishSlide(); return; }
+  const f = slideFrameAt(sliding.s);
+  pos.x = f.p.x; pos.z = f.p.z + 600;
+  rideY = f.p.y - groundH(pos.x, pos.z);   // 経路の高さを rideY に載せる (カメラと他人の画面の高さもこれで合う)
+  slidePose = { x: f.p.x, y: f.p.y, z: f.p.z + 600, q: slideQuat(f.t, f.u) };
+}
+function finishSlide() {   // 完走: 終端 (海の中) に置いて操作を返し、完走ポイントを申告する
+  const n = slidePath.pts.length - 1, end = slidePath.pts[n], tan = slidePath.tan[n];
+  pos.x = end.x; pos.z = end.z + 600; selfStandY = groundH(pos.x, pos.z);
+  yaw = Math.atan2(-tan.x, -tan.z);
+  sliding = null; slidePose = null; rideY = 0;
+  earnPoints('slide');   // +3pt (日次上限10 はサーバー v5.46 側)。上限の日は added=0 で無音
+}
+function endSlide() {   // 中断 (エリア移動・状態変化): その場で操作を返すだけ
+  sliding = null; slidePose = null; rideY = 0;
+}
+function slideShouldCancel() {   // 望遠鏡と同じ毎フレームの番人: 滑ったまま別エリアや別状態へ行ったら畳む
+  return !inW3() || wingMode || flyBird >= 0 || !!ride || balloonRide || bathing || !!lying;
+}
+function buildSlide3(s) {   // loadWorld3 から呼ばれる。s は島グループ (小物は local 座標)
+  if (slidePath) return;
+  buildSlidePath();
+  const P = slidePath;
+  const chuteMat = new THREE.MeshStandardMaterial({ color: 0x14b8e6, roughness: 0.5, metalness: 0.05, side: THREE.DoubleSide });
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0xf2f5f6, roughness: 0.6 });
+  const archMat = new THREE.MeshStandardMaterial({ color: 0xffcf3f, roughness: 0.55 });
+  // シュート本体: 経路の 0.3m ごとに断面 (幅 1.1m の浅いハーフパイプ) をつないだリボン。人形の足元 (経路) より 0.14 下が中心
+  const ACROSS = [[-0.55, 0.20], [-0.30, 0.05], [0, 0], [0.30, 0.05], [0.55, 0.20]];
+  const ringIdx = [];
+  for (let i = 0; i < P.pts.length; i += 3) ringIdx.push(i);
+  if (ringIdx[ringIdx.length - 1] !== P.pts.length - 1) ringIdx.push(P.pts.length - 1);
+  const verts = new Float32Array(ringIdx.length * ACROSS.length * 3);
+  const right = new THREE.Vector3(), v = new THREE.Vector3();
+  ringIdx.forEach((pi, ri) => {
+    right.crossVectors(P.up[pi], P.tan[pi]).normalize();
+    ACROSS.forEach(([a, lip], ci) => {
+      v.copy(P.pts[pi]).addScaledVector(right, a).addScaledVector(P.up[pi], -0.14 + lip);
+      verts.set([v.x, v.y, v.z], (ri * ACROSS.length + ci) * 3);
+    });
+  });
+  const idx = [];
+  for (let ri = 0; ri < ringIdx.length - 1; ri++) for (let ci = 0; ci < ACROSS.length - 1; ci++) {
+    const a = ri * ACROSS.length + ci, b = a + ACROSS.length;
+    idx.push(a, b, a + 1, b, b + 1, a + 1);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  s.add(new THREE.Mesh(geo, chuteMat));
+  // 支柱: 地面から 0.5m 以上浮いている所に約 5m 間隔 (ループ区間は中央のマスト1本だけ)
+  const post = (x, z, top) => {
+    const g = w3H(x, z), h = top - (g - 0.05);
+    if (h <= 0.1) return;
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, h, 8), poleMat);
+    m.position.set(x, g - 0.05 + h / 2, z);
+    s.add(m);
+  };
+  for (let i = 0; i < P.pts.length; i += 50) {
+    const sm = P.cum[i];
+    if (sm > P.loopIn - 1 && sm < P.loopOut + 1) continue;
+    if (P.pts[i].y - w3H(P.pts[i].x, P.pts[i].z) > 0.5) post(P.pts[i].x, P.pts[i].z, P.pts[i].y - 0.10);
+  }
+  const E = slideControlPoints()[8];   // ループのマスト (輪の中心を下から支える)
+  post(E.x, E.z, E.y + SLIDE_LOOP_R);
+  // 入口アーチ: 両脇の柱+横棒+黄色い看板 (文字なし)
+  const bar = (a, b, r, mat) => {
+    const d = new THREE.Vector3().subVectors(b, a), len = d.length();
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 10), mat);
+    m.position.copy(a).addScaledVector(d, 0.5);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+    s.add(m); return m;
+  };
+  const f0 = slideFrameAt(0), sp = P.pts[0];
+  const r0 = new THREE.Vector3().crossVectors(f0.u, f0.t).normalize();
+  const topL = sp.clone().addScaledVector(r0, -0.95).add(new THREE.Vector3(0, 2.3, 0));
+  const topR = sp.clone().addScaledVector(r0, 0.95).add(new THREE.Vector3(0, 2.3, 0));
+  bar(sp.clone().addScaledVector(r0, -0.95).add(new THREE.Vector3(0, -0.15, 0)), topL, 0.07, poleMat);
+  bar(sp.clone().addScaledVector(r0, 0.95).add(new THREE.Vector3(0, -0.15, 0)), topR, 0.07, poleMat);
+  bar(topL, topR, 0.06, archMat);
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.55, 0.07), archMat);
+  sign.position.copy(sp).add(new THREE.Vector3(0, 2.05, 0));
+  sign.quaternion.copy(slideQuat(f0.t, f0.u));
+  s.add(sign);
+}
+$('slideBtn').onclick = () => startSlide();
 
 // ---------- v5.42: 冒険ワールドのゲートと仕掛け ----------
 function openGatePanel() {   // v5.62: 保存済みリプレイ進行の有無で選択肢を出し分ける
