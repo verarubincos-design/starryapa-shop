@@ -111,6 +111,11 @@
   #hamBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(178,110,36,0.94); color: #fff; border: 1px solid rgba(255,217,160,0.6); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
   #shellBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(190,100,130,0.94); color: #fff; border: 1px solid rgba(255,217,160,0.6); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
   #scopeBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(52,84,120,0.94); color: #fff; border: 1px solid rgba(160,210,255,0.65); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
+  #golfBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(38,110,52,0.94); color: #fff; border: 1px solid rgba(170,255,180,0.65); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; touch-action: none; user-select: none; -webkit-user-select: none; }
+  #golfPower { position: fixed; left: 50%; transform: translateX(-50%); bottom: 118px; z-index: 17; width: 180px; height: 10px; background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.55); border-radius: 5px; overflow: hidden; }
+  #golfPowerFill { height: 100%; width: 0%; background: linear-gradient(90deg, #7dd87d, #ffd94d, #ff7d4d); }
+  #golfPanel { position: fixed; left: 50%; transform: translateX(-50%); bottom: 170px; z-index: 17; background: rgba(22,44,26,0.92); border: 1px solid rgba(160,255,170,0.55); border-radius: 10px; padding: 7px 8px 7px 12px; font-size: 13px; color: #fff; display: flex; gap: 10px; align-items: center; }
+  #golfResetBtn { background: rgba(255,255,255,0.16); color: #fff; border: 1px solid rgba(255,255,255,0.45); border-radius: 8px; padding: 5px 10px; font-size: 12px; font-weight: bold; }
   #scopeExitBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(120,52,52,0.94); color: #fff; border: 1px solid rgba(255,200,160,0.65); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
   #scopeVignette { position: fixed; inset: 0; z-index: 14; pointer-events: none; background: radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 29.6vmin, rgba(200,215,235,0.28) 30.2vmin, rgba(0,0,0,0) 31vmin), radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 30vmin, rgba(8,10,16,0.38) 35vmin, rgba(3,4,8,0.96) 48vmin, rgba(1,2,4,1) 64vmin); box-shadow: inset 0 0 16vmin rgba(0,0,0,0.85); }
   #quizPanel, #bossPanel, #fightPanel, #gatePanel { position: fixed; left: 50%; top: 4%; transform: translateX(-50%); z-index: 24; width: min(94vw, 400px); background: rgba(30,22,14,0.96); border: 1px solid rgba(255,217,160,0.55); border-radius: 14px; padding: 12px 14px; font-size: 13px; color: #fff; }
@@ -168,7 +173,7 @@
 <div id="authScreen" class="screen">
   <div class="card">
     <h1>StarryApa</h1>
-    <div class="sub">みんなで歩ける小さなお店（v5.84）</div>
+    <div class="sub">みんなで歩ける小さなお店（v5.85）</div>
     <div class="tabs">
       <button id="tabLogin" class="active">ログイン</button>
       <button id="tabRegister">新規登録</button>
@@ -276,6 +281,9 @@
 <button id="shellBtn" class="hidden">🐚 貝をひろう</button>
 <button id="scopeBtn" class="hidden">🔭 望遠鏡をのぞく</button>
 <button id="scopeExitBtn" class="hidden">🔭 やめる</button>
+<button id="golfBtn" class="hidden">⛳ うつ</button>
+<div id="golfPower" class="hidden"><div id="golfPowerFill"></div></div>
+<div id="golfPanel" class="hidden"><span id="golfInfo">⛳ パターゴルフ</span><button id="golfResetBtn">ボールを戻す</button></div>
 <div id="scopeVignette" class="hidden"></div>
 <button id="mazeBtn" class="hidden">🌀 迷宮に入る</button>
 <button id="hintBtn" class="hidden">💡 ヒント</button>
@@ -3795,6 +3803,7 @@ function renderLoop() {
   if (world2Loaded) { updateTrialDoors(dt); updateAnimals(dt, now); updateFishShadows(now); updateBossVisual(now); tickMazeHint(now); updateCampfire(now); updateShrine(now); }   // v5.45 (v5.54: 迷宮ヒントの星も / v5.58: 焚き火の炎 / v5.59: 祠の星)
   if (world3Loaded) { updateCrabs(dt, now); updatePetals3(dt); }   // v5.68: カニの放浪 / v5.75: 花びら
   updateShells(now);   // v5.68: 貝殻のキラキラ
+  if (world3Loaded) updateGolf(dt, now);   // v5.85: パターゴルフ (チャージとボールの転がり)
   for (const gm of parGateMats) gm.emissiveIntensity = PARADISE_OPEN ? 2.2 + Math.sin(now * 0.003) * 0.7 : 0.2;   // v5.68: 楽園ゲートのグロー (両側)。v5.69: 閉じている間は脈動させず暗く固定
   if (lying && selfAvatar && now > lying.zzzAt) { setBubble(selfAvatar, '💤'); lying.zzzAt = now + 3600; }   // v5.68: 寝ている間は💤をゆっくり繰り返す
   // v5.13: 怪鳥のアニメーション (止まり木で待つ / 自分が飛行 / 他の人が飛行)
@@ -4175,7 +4184,7 @@ async function leaveRoom() {
   stopRoomLoops();
   setMusic(false);
   try { await apiAuth('/api/leave', {}); } catch (e) {}
-  for (const el of ['room', 'count', 'topRight', 'chatLog', 'chatBar', 'emoteBar', 'menuPanel', 'helpCard', 'boardBtn', 'boardPanel', 'fwBtn', 'craneBtn', 'cranePanel', 'rideBtn', 'balBtn', 'bathBtn', 'birdBtn', 'flyPad', 'milkBtn', 'mofuBtn', 'milkPanel', 'hugBtn', 'chuBtn', 'parBtn', 'hamBtn', 'shellBtn', 'scopeBtn', 'scopeExitBtn']) $(el).classList.add('hidden');
+  for (const el of ['room', 'count', 'topRight', 'chatLog', 'chatBar', 'emoteBar', 'menuPanel', 'helpCard', 'boardBtn', 'boardPanel', 'fwBtn', 'craneBtn', 'cranePanel', 'rideBtn', 'balBtn', 'bathBtn', 'birdBtn', 'flyPad', 'milkBtn', 'mofuBtn', 'milkPanel', 'hugBtn', 'chuBtn', 'parBtn', 'hamBtn', 'shellBtn', 'scopeBtn', 'scopeExitBtn', 'golfBtn', 'golfPanel', 'golfPower']) $(el).classList.add('hidden');
   for (const [, r] of remotes) scene.remove(r.group);
   remotes.clear();
   if (selfAvatar) selfAvatar.group.visible = false;
@@ -4322,7 +4331,7 @@ $('boardInput').addEventListener('keydown', e => {
   else if (e.key === 'Escape') $('boardInput').blur();
 });
 setInterval(() => {
-  if (!inRoom) { $('scopeBtn').classList.add('hidden'); $('scopeExitBtn').classList.add('hidden'); $('boardBtn').classList.add('hidden'); $('fwBtn').classList.add('hidden'); $('craneBtn').classList.add('hidden'); $('rideBtn').classList.add('hidden'); $('balBtn').classList.add('hidden'); $('bathBtn').classList.add('hidden'); $('birdBtn').classList.add('hidden'); $('flyPad').classList.add('hidden'); $('wingBtn').classList.add('hidden'); $('wingPad').classList.add('hidden'); $('milkBtn').classList.add('hidden'); $('mofuBtn').classList.add('hidden'); $('hugBtn').classList.add('hidden'); $('chuBtn').classList.add('hidden'); $('gateBtn').classList.add('hidden'); $('parBtn').classList.add('hidden'); $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden'); $('mazeBtn').classList.add('hidden'); $('hintBtn').classList.add('hidden'); $('treeBtn').classList.add('hidden'); $('stoneBtn').classList.add('hidden'); $('fishBtn').classList.add('hidden'); $('fishEatBtn').classList.add('hidden'); $('prayBtn').classList.add('hidden'); $('careBtn').classList.add('hidden'); $('drinkBtn').classList.add('hidden'); return; }
+  if (!inRoom) { $('scopeBtn').classList.add('hidden'); $('scopeExitBtn').classList.add('hidden'); $('boardBtn').classList.add('hidden'); $('fwBtn').classList.add('hidden'); $('craneBtn').classList.add('hidden'); $('rideBtn').classList.add('hidden'); $('balBtn').classList.add('hidden'); $('bathBtn').classList.add('hidden'); $('birdBtn').classList.add('hidden'); $('flyPad').classList.add('hidden'); $('wingBtn').classList.add('hidden'); $('wingPad').classList.add('hidden'); $('milkBtn').classList.add('hidden'); $('mofuBtn').classList.add('hidden'); $('hugBtn').classList.add('hidden'); $('chuBtn').classList.add('hidden'); $('gateBtn').classList.add('hidden'); $('parBtn').classList.add('hidden'); $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden'); $('golfBtn').classList.add('hidden'); $('golfPanel').classList.add('hidden'); $('golfPower').classList.add('hidden'); $('mazeBtn').classList.add('hidden'); $('hintBtn').classList.add('hidden'); $('treeBtn').classList.add('hidden'); $('stoneBtn').classList.add('hidden'); $('fishBtn').classList.add('hidden'); $('fishEatBtn').classList.add('hidden'); $('prayBtn').classList.add('hidden'); $('careBtn').classList.add('hidden'); $('drinkBtn').classList.add('hidden'); return; }
   const d = Math.hypot(pos.x - BOARD_POS.x, pos.z - BOARD_POS.z);
   $('boardBtn').classList.toggle('hidden', d > 2.6 || flyBird >= 0 || wingMode);   // v5.38: 翼で飛行中は出さない (翼パッドとかぶる)
   const df = Math.hypot(pos.x - FW_POS.x, pos.z - FW_POS.z);
@@ -4394,19 +4403,25 @@ setInterval(() => {
     }
     $('shellBtn').classList.toggle('hidden', !(!lying && shellState && shellState.active && Math.hypot(pos.x - shellState.x, pos.z - shellState.z) < 1.6));
     $('scopeBtn').classList.toggle('hidden', scopeMode || !nearScope());   // v5.83: 展望デッキの望遠鏡 (デッキの上で望遠鏡のそばにいる時だけ)
+    // v5.85: パターゴルフのパネルと打つボタン (グリーンのそば / ボールのそばにいる時だけ。溜め中はボタンを隠さない)
+    const gNear = nearGolfGreen();
+    $('golfPanel').classList.toggle('hidden', !gNear);
+    if (gNear) updateGolfPanel();
+    $('golfBtn').classList.toggle('hidden', !(golfCharging || golfNearBall()));
+    $('golfPower').classList.toggle('hidden', !golfCharging);
   } else if (!inW2()) {
     gb.textContent = '🌀 ゲートに入る';
     gb.classList.toggle('hidden', Math.hypot(pos.x - GATE_TOWN.x, pos.z - GATE_TOWN.z) > 3.2 || wingMode || flyBird >= 0 || ride || balloonRide || bathing || craneOpen);
     const pb2 = $('parBtn');   // v5.68: 楽園ゲート。v5.73: 町の南端へ移設
     pb2.textContent = (PARADISE_OPEN || (me && me.isHost)) ? '🏝 楽園へ行く' : '🏝 楽園ゲート（まだ開いてない）';   // v5.69: 閉じている間はその旨を表示。v5.70: 店主には通常の「楽園へ行く」を出す
     pb2.classList.toggle('hidden', Math.hypot(pos.x - GATE_PAR_TOWN.x, pos.z - GATE_PAR_TOWN.z) > 3.2 || wingMode || flyBird >= 0 || ride || balloonRide || bathing || craneOpen);
-    $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden'); $('scopeBtn').classList.add('hidden');
+    $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden'); $('scopeBtn').classList.add('hidden'); $('golfBtn').classList.add('hidden'); $('golfPanel').classList.add('hidden'); $('golfPower').classList.add('hidden');
     $('mazeBtn').classList.add('hidden'); $('hintBtn').classList.add('hidden'); $('treeBtn').classList.add('hidden'); $('stoneBtn').classList.add('hidden'); $('fishBtn').classList.add('hidden'); $('fishEatBtn').classList.add('hidden'); $('prayBtn').classList.add('hidden'); $('careBtn').classList.add('hidden'); $('drinkBtn').classList.add('hidden');
     if (quizOpen) closeQuiz(); if (fishState) fishState = null;   // v5.45: 町にいる間は試練と釣りを畳む
   } else {
     gb.textContent = '🌀 町へもどる';
     gb.classList.toggle('hidden', Math.hypot(pos.x - GATE_W2.x, pos.z - GATE_W2.z) > 3.4 || wingMode || flyBird >= 0 || bossFight || quizOpen);
-    $('parBtn').classList.add('hidden'); $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden'); $('scopeBtn').classList.add('hidden');   // v5.68
+    $('parBtn').classList.add('hidden'); $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden'); $('scopeBtn').classList.add('hidden'); $('golfBtn').classList.add('hidden'); $('golfPanel').classList.add('hidden'); $('golfPower').classList.add('hidden');   // v5.68
     const mb = $('mazeBtn');
     mb.textContent = inMaze() ? '🌀 迷宮から出る' : '🌀 迷宮に入る';
     mb.classList.toggle('hidden', !(inMaze() || (Math.hypot(pos.x - MAZE_DOOR.x, pos.z - MAZE_DOOR.z) < 2.6 && selfStandY > -5)) || wingMode || bossFight || quizOpen);
@@ -4805,6 +4820,7 @@ async function loadWorld3() {
     setupWorld3Props(world3Group);
     buildTelescope3(world3Group);   // v5.83: 展望デッキの望遠鏡 (部品で組む小道具)
     buildShellProps();
+    buildGolf3(world3Group);   // v5.85: パターゴルフのグリーン一式 (部品で組む)
     world3Loaded = true;
     if (!shellState) spawnShell(performance.now());
   } catch (e) { console.warn('world3 load failed', e); }
@@ -5260,6 +5276,198 @@ $('shellBtn').onclick = async () => {
   }
   shellPickBusy = false;
 };
+
+// ---------------- v5.85: 楽園島のパターゴルフ ----------------
+// ベラの希望: 「開いている場所にパターゴルフ出来ないかな」。
+// 置き場所は島の東の草地 (local (24,4)、12×5m): 花畑 (中心 (-12,10) r9)・ラグーン・丘・小屋・
+// ハンモック・パラソル・貝の出現場所・ヤシ・ゲート・茂み・花デコのどれとも重ならず、全面が
+// w3H = 0.6 の平地 (diag/golf585.mjs で実測確認)。グリーンと小物は three.js の部品で組む (GLB は作り直さない)。
+// ボールとグリーンの状態はこの端末だけ (貝と同じ方式で、他の人には同期しない)。
+// 遊び方: グリーンに近づくと小さなパネル (打数と「ボールを戻す」) が出る。ボールのそば (1.3m) で
+// 「⛳ うつ」を長押しするとパワーが溜まり (約1.2秒でフル)、離すとキャラの向き (yaw) へ打つ。
+// 物理: 速度に比例する減衰 (速度は距離に対して直線的に落ちる)。グリーン k=0.4 / 芝 k=1.0
+// (2.5倍 → 芝では同じパワーでも距離が約40%)。フルパワーの初速 4.6m/s で最大約 11.5m。
+// ティーからカップは 9.0m: 届くには約79%以上のパワーが要り、カップ中心 0.14m 以内を
+// 0.85m/s 以下で通過するとカップイン (速すぎると通り過ぎる)。島の歩行範囲の外へは出ない (端で止まる)。
+// カップインで貝と同じお祝い (キラキラ+チャイム) とトースト、ポイントは /api/points/earn 'golf'
+// (+3pt、日次上限10 はサーバー v5.44 側)。上限で added=0 の時もお祝いはして、トーストは点数なし。
+const GOLF_GREEN = { cx: 24, cz: 604, hx: 6, hz: 2.5 };   // グリーン矩形 (ワールド座標: 中心と半分サイズ)。島 local では中心 (24,4)、12×5m
+const GOLF_TEE = { x: 19.2, z: 604 };                      // ティー (ワールド座標)
+const GOLF_CUP = { x: 28.2, z: 604 };                      // カップ (ワールド座標。ティーから 9.0m)
+const GOLF_BALL_R = 0.06;
+const GOLF_GREEN_Y = 0.63;                                 // グリーン上面 (草地 0.6 + 板の厚み 0.03)
+const GOLF_VMAX = 4.6;                                     // フルパワーの初速 (m/s)
+const GOLF_K_GREEN = 0.4, GOLF_K_GRASS = 1.0;              // 減衰係数 (芝はグリーンの 2.5 倍)
+const GOLF_CHARGE_MS = 1200;                               // フルチャージまでの長押し (ミリ秒)
+const GOLF_CUP_R = 0.14, GOLF_CUP_V = 0.85;                // カップイン判定 (中心からの距離 / 入れる速さの上限)
+const GOLF_STOP_V = 0.06;                                  // これ未満の速さは止まったものとする
+let golfBall = null;        // { x, z, vx, vz, rolling } (ワールド座標)
+let golfMesh = null;
+let golfStrokes = 0;
+let golfCharging = 0;       // 0 = 溜めていない。それ以外は溜め始めた時刻 (performance.now のミリ秒)
+let golfChargePower = 0;    // いま溜まっているパワー (0..1)
+let golfSink = null;        // カップインでボールが沈んでいる間 { t0 }
+let golfBusy = false;       // カップイン処理中は打てない
+
+function golfOnGreen(x, z) {
+  return Math.abs(x - GOLF_GREEN.cx) <= GOLF_GREEN.hx && Math.abs(z - GOLF_GREEN.cz) <= GOLF_GREEN.hz;
+}
+function golfBallY(x, z) {   // ボールの中心の高さ (グリーンの上では板の上面、それ以外は地面)
+  return (golfOnGreen(x, z) ? GOLF_GREEN_Y : groundH(x, z)) + GOLF_BALL_R;
+}
+function buildGolf3(s) {   // loadWorld3 から呼ばれる。s は島グループ (小物は local 座標で置く)
+  if (golfMesh) return;
+  const gz = GOLF_GREEN.cz - 600;   // local z (= 4)
+  const g = new THREE.Group();
+  const fringe = new THREE.Mesh(new THREE.BoxGeometry(GOLF_GREEN.hx * 2 + 0.5, 0.024, GOLF_GREEN.hz * 2 + 0.5),
+    new THREE.MeshStandardMaterial({ color: 0x3e8e4f, roughness: 1 }));
+  fringe.position.set(GOLF_GREEN.cx, 0.612, gz);   // 縁 (フリンジ): 一回り大きく、上面はグリーンより少し低い
+  g.add(fringe);
+  const green = new THREE.Mesh(new THREE.BoxGeometry(GOLF_GREEN.hx * 2, 0.03, GOLF_GREEN.hz * 2),
+    new THREE.MeshStandardMaterial({ color: 0x63c96e, roughness: 1 }));
+  green.position.set(GOLF_GREEN.cx, 0.615, gz);   // 上面が GOLF_GREEN_Y = 0.63
+  g.add(green);
+  const teeMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 });
+  for (const dz of [-0.35, 0.35]) {   // ティーマーカー (白い小円盤2つ)
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 10), teeMat);
+    m.position.set(GOLF_TEE.x, GOLF_GREEN_Y + 0.015, gz + dz);
+    g.add(m);
+  }
+  const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.012, 16),
+    new THREE.MeshStandardMaterial({ color: 0x10130f, roughness: 1 }));
+  hole.position.set(GOLF_CUP.x, GOLF_GREEN_Y + 0.002, gz);
+  g.add(hole);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.012, 8, 20),
+    new THREE.MeshStandardMaterial({ color: 0xf5f5f5, roughness: 0.5 }));
+  rim.rotation.x = Math.PI / 2;
+  rim.position.set(GOLF_CUP.x, GOLF_GREEN_Y + 0.006, gz);
+  g.add(rim);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 1.05, 8),
+    new THREE.MeshStandardMaterial({ color: 0xe8e8e8, roughness: 0.4, metalness: 0.4 }));
+  pole.position.set(GOLF_CUP.x, GOLF_GREEN_Y + 0.52, gz);
+  g.add(pole);
+  const flagGeo = new THREE.BufferGeometry();
+  flagGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([0, 0, 0, -0.34, -0.09, 0, 0, -0.18, 0]), 3));
+  flagGeo.computeVertexNormals();
+  const flag = new THREE.Mesh(flagGeo, new THREE.MeshStandardMaterial({ color: 0xe5484d, roughness: 0.8, side: THREE.DoubleSide }));
+  flag.position.set(GOLF_CUP.x, GOLF_GREEN_Y + 1.02, gz);
+  g.add(flag);
+  s.add(g);
+  golfMesh = new THREE.Mesh(new THREE.SphereGeometry(GOLF_BALL_R, 14, 10),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 }));
+  scene.add(golfMesh);   // ボールは貝と同じく scene にワールド座標で置く
+  golfReset();
+}
+function golfReset() {   // ボールをティーへ戻して打数を 0 にする (パネルのボタンと、カップイン後の自動復帰で使う)
+  if (!golfBall) golfBall = { x: GOLF_TEE.x, z: GOLF_TEE.z, vx: 0, vz: 0, rolling: false };
+  golfBall.x = GOLF_TEE.x; golfBall.z = GOLF_TEE.z; golfBall.vx = 0; golfBall.vz = 0; golfBall.rolling = false;
+  golfStrokes = 0; golfSink = null;
+  if (golfMesh) {
+    golfMesh.visible = true;
+    golfMesh.scale.set(1, 1, 1);
+    golfMesh.position.set(GOLF_TEE.x, golfBallY(GOLF_TEE.x, GOLF_TEE.z), GOLF_TEE.z);
+  }
+  updateGolfPanel();
+}
+function nearGolfGreen() {   // パネルを出す条件: グリーンの矩形から 3m 以内
+  if (!inW3() || !golfBall) return false;
+  const dx = Math.max(Math.abs(pos.x - GOLF_GREEN.cx) - GOLF_GREEN.hx, 0);
+  const dz = Math.max(Math.abs(pos.z - GOLF_GREEN.cz) - GOLF_GREEN.hz, 0);
+  return Math.hypot(dx, dz) <= 3;
+}
+function golfNearBall() {   // 「⛳ うつ」を出す条件: ボールの 1.3m 以内で、ボールが止まっている時
+  return !!(golfBall && golfMesh && !golfBall.rolling && !golfSink && !golfBusy
+    && inW3() && !lying && !wingMode && flyBird < 0 && !ride && !balloonRide && !bathing
+    && Math.hypot(pos.x - golfBall.x, pos.z - golfBall.z) <= 1.3);
+}
+function updateGolfPanel() {
+  const el = $('golfInfo');
+  if (el) el.textContent = '⛳ パターゴルフ　打数：' + golfStrokes;
+}
+function golfPutt(power) {   // キャラの向き (yaw) へ打つ。前方の式は移動と同じ (-sin(yaw), -cos(yaw))
+  const b = golfBall;
+  if (!b || b.rolling || golfSink || golfBusy) return;
+  const v = GOLF_VMAX * Math.max(0, Math.min(1, power));
+  if (v <= 0) return;
+  b.vx = -Math.sin(yaw) * v;
+  b.vz = -Math.cos(yaw) * v;
+  b.rolling = true;
+  golfStrokes++;
+  updateGolfPanel();
+}
+function golfStep(dt) {   // 1フレーム分の転がり (摩擦・範囲の端・カップイン判定)
+  const b = golfBall; if (!b || !b.rolling) return;
+  const k = golfOnGreen(b.x, b.z) ? GOLF_K_GREEN : GOLF_K_GRASS;
+  const dec = Math.exp(-k * dt);
+  b.vx *= dec; b.vz *= dec;
+  const nx = b.x + b.vx * dt, nz = b.z + b.vz * dt;
+  if (!inRegion(nx, nz)) { b.vx = 0; b.vz = 0; b.rolling = false; return; }   // 島の歩行範囲の外へは出ない (端で止まる)
+  b.x = nx; b.z = nz;
+  const sp = Math.hypot(b.vx, b.vz);
+  if (Math.hypot(b.x - GOLF_CUP.x, b.z - GOLF_CUP.z) <= GOLF_CUP_R && sp <= GOLF_CUP_V) {
+    b.vx = 0; b.vz = 0; b.rolling = false;
+    golfHoleIn();
+    return;
+  }
+  if (sp < GOLF_STOP_V) { b.vx = 0; b.vz = 0; b.rolling = false; }
+}
+function startGolfParty(strokes, added) {   // カップインのお祝い: カップの場所でキラキラ+チャイム+トースト (貝のお祝いの仕組みを共用)
+  shellBurst(GOLF_CUP.x, golfBallY(GOLF_CUP.x, GOLF_CUP.z) + 0.45, GOLF_CUP.z, strokes <= 1);
+  shellChime(strokes <= 1);   // ホールインワンなら星の貝と同じ長いチャイム
+  if (added) dollToast('⛳ カップイン！ ' + strokes + '打 ★ +' + added + 'pt ゲット！');
+  else dollToast('⛳ カップイン！ ' + strokes + '打');
+}
+async function golfHoleIn() {
+  if (golfBusy) return;
+  golfBusy = true;
+  golfSink = { t0: performance.now() };
+  let added = 0;
+  try {
+    const { data } = await apiAuth('/api/points/earn', { kind: 'golf' });
+    added = (data && data.added) || 0;
+    if (data) applyPoints(data.points, added);
+  } catch (e) {}   // 通信に失敗してもカップインのお祝いとボールの復帰はする (トーストは点数なし)
+  startGolfParty(golfStrokes, added);
+  setTimeout(() => { golfReset(); golfBusy = false; }, 1500);
+}
+function updateGolf(dt, now) {   // renderLoop から (world3Loaded の時だけ呼ばれる)
+  if (!golfBall || !golfMesh) return;
+  if (golfCharging) {
+    golfChargePower = Math.min((now - golfCharging) / GOLF_CHARGE_MS, 1);
+    $('golfPowerFill').style.width = (golfChargePower * 100).toFixed(0) + '%';
+  }
+  if (golfBall.rolling) golfStep(dt);
+  if (golfSink) {   // カップイン: 約0.45秒で沈んで小さくなる
+    const t = Math.min((now - golfSink.t0) / 450, 1);
+    golfMesh.position.set(GOLF_CUP.x, golfBallY(GOLF_CUP.x, GOLF_CUP.z) - t * 0.09, GOLF_CUP.z);
+    const sc = 1 - t * 0.55; golfMesh.scale.set(sc, sc, sc);
+    if (t >= 1) golfMesh.visible = false;
+  } else {
+    golfMesh.position.set(golfBall.x, golfBallY(golfBall.x, golfBall.z), golfBall.z);
+  }
+}
+{   // 「⛳ うつ」: 長押しで溜めて、離すと打つ (ハンドラプロパティで付ける: 切り出し検証ハーネスの $ スタブでも落ちないように)
+  const gb = $('golfBtn');
+  gb.onpointerdown = e => {
+    e.preventDefault();
+    if (golfCharging || !golfNearBall()) return;
+    golfCharging = performance.now();
+    golfChargePower = 0;
+    $('golfPower').classList.remove('hidden');
+    $('golfPowerFill').style.width = '0%';
+  };
+  const golfRelease = () => {
+    if (!golfCharging) return;
+    const p = golfChargePower;
+    golfCharging = 0; golfChargePower = 0;
+    $('golfPower').classList.add('hidden');
+    if (p > 0.02) golfPutt(p);
+  };
+  gb.onpointerup = golfRelease;
+  gb.onpointercancel = golfRelease;
+  gb.onpointerleave = golfRelease;
+}
+$('golfResetBtn').onclick = () => { if (!golfCharging) golfReset(); };
 
 // ---------- v5.42: 冒険ワールドのゲートと仕掛け ----------
 function openGatePanel() {   // v5.62: 保存済みリプレイ進行の有無で選択肢を出し分ける
