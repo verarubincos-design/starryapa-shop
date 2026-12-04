@@ -110,6 +110,9 @@
   #parBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(24,120,130,0.94); color: #fff; border: 1px solid rgba(160,230,255,0.65); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
   #hamBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(178,110,36,0.94); color: #fff; border: 1px solid rgba(255,217,160,0.6); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
   #shellBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(190,100,130,0.94); color: #fff; border: 1px solid rgba(255,217,160,0.6); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
+  #scopeBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(52,84,120,0.94); color: #fff; border: 1px solid rgba(160,210,255,0.65); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
+  #scopeExitBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(120,52,52,0.94); color: #fff; border: 1px solid rgba(255,200,160,0.65); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
+  #scopeVignette { position: fixed; inset: 0; z-index: 14; pointer-events: none; background: radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 29.6vmin, rgba(200,215,235,0.28) 30.2vmin, rgba(0,0,0,0) 31vmin), radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 30vmin, rgba(8,10,16,0.38) 35vmin, rgba(3,4,8,0.96) 48vmin, rgba(1,2,4,1) 64vmin); box-shadow: inset 0 0 16vmin rgba(0,0,0,0.85); }
   #quizPanel, #bossPanel, #fightPanel, #gatePanel { position: fixed; left: 50%; top: 4%; transform: translateX(-50%); z-index: 24; width: min(94vw, 400px); background: rgba(30,22,14,0.96); border: 1px solid rgba(255,217,160,0.55); border-radius: 14px; padding: 12px 14px; font-size: 13px; color: #fff; }
   #quizPanel h2, #bossPanel h2, #fightPanel h2, #gatePanel h2 { font-size: 15px; color: #ffe9b8; margin-bottom: 8px; }
   #quizQ { font-size: 14px; margin-bottom: 6px; }
@@ -165,7 +168,7 @@
 <div id="authScreen" class="screen">
   <div class="card">
     <h1>StarryApa</h1>
-    <div class="sub">みんなで歩ける小さなお店（v5.81）</div>
+    <div class="sub">みんなで歩ける小さなお店（v5.84）</div>
     <div class="tabs">
       <button id="tabLogin" class="active">ログイン</button>
       <button id="tabRegister">新規登録</button>
@@ -271,6 +274,9 @@
 <button id="parBtn" class="hidden">🏝 楽園へ行く</button>
 <button id="hamBtn" class="hidden">🌴 ハンモックで寝る</button>
 <button id="shellBtn" class="hidden">🐚 貝をひろう</button>
+<button id="scopeBtn" class="hidden">🔭 望遠鏡をのぞく</button>
+<button id="scopeExitBtn" class="hidden">🔭 やめる</button>
+<div id="scopeVignette" class="hidden"></div>
 <button id="mazeBtn" class="hidden">🌀 迷宮に入る</button>
 <button id="hintBtn" class="hidden">💡 ヒント</button>
 <button id="treeBtn" class="hidden">🌳 ツリーハウスに登る</button>
@@ -523,15 +529,16 @@ async function earnPoints(kind) {
 }
 
 // ---------------- v5.79: 楽園でのんびりポイント (花畑・ハンモック・泳ぎ) ----------------
-// 花畑を歩く / ハンモックで寝る / 泳ぐ、を続けていると少しずつポイントが入る (ベラの希望)。
+// v5.84: 望遠鏡を覗く (scope) も対象に追加 (ベラの「これもポイント」)。覗いている間 10秒で +1pt、上限はサーバー側 (日次20)。状態は v5.83 の scopeMode をそのまま使う。
+// 花畑にいる (v5.82: 歩かなくてもよい) / ハンモックで寝る / 泳ぐ、を続けていると少しずつポイントが入る (ベラの希望)。
 // 秒数のバンクはこの端末のメモリだけ (リロードで消える)。上限はサーバー側の日次キャップで、
 // added=0 が返ったら (上限) その種類はこのセッション中もう送らない (表示もしない)。
 // 失敗したらバンクを戻して次の tick で再送する。トーストと残高更新は貝拾いと同じ applyPoints 経路。
-const LEISURE_NEED = { flower: 10, hammock: 15, swim: 10 };   // +1pt までに必要な秒数。v5.81: ベラの希望でもっとこまめに (花/泳ぎ 20→10秒、ハンモック 30→15秒)
-const leisureBank = { flower: 0, hammock: 0, swim: 0 };
-const leisureCapped = { flower: false, hammock: false, swim: false };
-const leisureBusy = { flower: false, hammock: false, swim: false };
-let leisureFlowerWalk = false;   // updatePetals3 の feed が毎フレーム入れる: 花畑の中を歩いている (花びらの発生条件と同一)
+const LEISURE_NEED = { flower: 10, hammock: 15, swim: 10, scope: 10 };   // +1pt までに必要な秒数。v5.81: ベラの希望でもっとこまめに (花/泳ぎ 20→10秒、ハンモック 30→15秒)。v5.84: scope (望遠鏡) 10秒を追加
+const leisureBank = { flower: 0, hammock: 0, swim: 0, scope: 0 };
+const leisureCapped = { flower: false, hammock: false, swim: false, scope: false };
+const leisureBusy = { flower: false, hammock: false, swim: false, scope: false };
+let leisureFlowerWalk = false;   // updatePetals3 の feed が毎フレーム入れる: 花畑の中にいて空を飛んでいない (v5.82: 歩かなくてもポイント対象。変数名は v5.79 のまま)
 let selfSwimming = false;        // renderLoop が毎フレーム入れる: 自分が泳いでいる (背泳ぎ含む)
 let leisureLast = null;
 async function leisureEarn(kind) {
@@ -553,7 +560,8 @@ function leisureTick(nowMs) {
   if (leisureFlowerWalk && !leisureCapped.flower) leisureBank.flower += dt;
   if (lying && !leisureCapped.hammock) leisureBank.hammock += dt;
   if (selfSwimming && !leisureCapped.swim) leisureBank.swim += dt;
-  for (const kind of ['flower', 'hammock', 'swim']) {
+  if (scopeMode && !leisureCapped.scope) leisureBank.scope += dt;   // v5.84: 望遠鏡を覗いている間
+  for (const kind of ['flower', 'hammock', 'swim', 'scope']) {
     if (!leisureCapped[kind] && !leisureBusy[kind] && leisureBank[kind] >= LEISURE_NEED[kind]) {
       leisureBank[kind] -= LEISURE_NEED[kind];
       leisureEarn(kind);
@@ -1804,6 +1812,7 @@ const W3_BOXES = [
   [19.73, 20.27, 643.73, 644.27],   // ヤシの幹
   [-24.27, -23.73, 639.73, 640.27],   // ヤシの幹
   [43.73, 44.27, 603.73, 604.27],   // ヤシの幹
+  [-20.45, -19.55, 583.55, 584.45],   // v5.83: 展望デッキの望遠鏡 (三脚の足元。北の柵に接して置き、両脇は通れる)
 ];
 function groundHS(x, z, raw) {   // v5.61: raw=true の時は ±0.2 の段差リミッターを外す (飛行時の足元サーフェス計算用)
   // v5.9: 学校の中。階段は坂として登れる。階の判定は直前の高さ (階段からしか2階へ行けないので連続する)
@@ -3175,6 +3184,7 @@ let dragging = false, lastPX = 0, lastPY = 0;
 document.addEventListener('mousemove', e => {
   if (!inRoom || !dragging) return;
   if (e.buttons === 0) { dragging = false; return; }
+  if (scopeMode) { scopePanBy(e.clientX - lastPX, e.clientY - lastPY); lastPX = e.clientX; lastPY = e.clientY; lastDragAt = performance.now(); return; }   // v5.83: 望遠鏡を覗いている間はドラッグで視点を振る (yaw/pitch/camOrbit には触らない)
   if (thirdPerson) camOrbit -= (e.clientX - lastPX) * 0.005;   // v5.35: 三人称の横ドラッグはカメラだけ回す
   else yaw -= (e.clientX - lastPX) * 0.005;
   pitch -= (e.clientY - lastPY) * 0.005;
@@ -3254,12 +3264,15 @@ function setupTouchControls() {
     for (const t of e.changedTouches) {
       if (pinchActive) continue;   // v5.56: ピンチ中は視点ドラッグをしない (カメラが回ってしまわないように)
       if (t.identifier === lookId) {
-        if (thirdPerson) camOrbit -= (t.clientX - lx) * 0.006;   // v5.35: 三人称の横ドラッグはカメラだけ回す
+        if (scopeMode) { scopePanBy(t.clientX - lx, t.clientY - ly); lx = t.clientX; ly = t.clientY; lastDragAt = performance.now(); }   // v5.83: 望遠鏡を覗いている間はドラッグで視点を振る
+        else if (thirdPerson) camOrbit -= (t.clientX - lx) * 0.006;   // v5.35: 三人称の横ドラッグはカメラだけ回す
         else yaw -= (t.clientX - lx) * 0.006;
-        pitch -= (t.clientY - ly) * 0.006;
-        pitch = Math.max(-1.1, Math.min(1.1, pitch));
-        lx = t.clientX; ly = t.clientY;
-        lastDragAt = performance.now();   // v4.9: 気球の自動回転を止める合図
+        if (!scopeMode) {
+          pitch -= (t.clientY - ly) * 0.006;
+          pitch = Math.max(-1.1, Math.min(1.1, pitch));
+          lx = t.clientX; ly = t.clientY;
+          lastDragAt = performance.now();   // v4.9: 気球の自動回転を止める合図
+        }
       } else if (lookRebase) {   // v5.56: ピンチが終わって残った指を、その場の位置で新しい基準に取り直す
         lookId = t.identifier; lx = t.clientX; ly = t.clientY; lookRebase = false;
       }
@@ -3471,10 +3484,12 @@ function updateMeteors(nowMs) {
 function renderLoop() {
   rafId = requestAnimationFrame(renderLoop);
   const dt = Math.min(clock.getDelta(), 0.05);
+  if (scopeMode && scopeShouldExit()) exitScope();   // v5.83: 望遠鏡を覗いたままエリア移動・状態変化したら必ず離れる (ビネットが残らないように)
   // 移動
   let mx = 0, mz = 0;
-  const fwd = (craneOpen || quizOpen || bossFight || ride || balloonRide || bathing || flyBird >= 0) ? 0 : (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - stickVec.y;
-  const str = (craneOpen || quizOpen || bossFight || ride || balloonRide || bathing || flyBird >= 0) ? 0 : (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + stickVec.x;
+  const fwd = (craneOpen || quizOpen || bossFight || ride || balloonRide || bathing || flyBird >= 0 || scopeMode) ? 0 : (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) - stickVec.y;
+  const str = (craneOpen || quizOpen || bossFight || ride || balloonRide || bathing || flyBird >= 0 || scopeMode) ? 0 : (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + stickVec.x;
+  if (scopeMode && scopeMoveIntent()) exitScope();   // v5.83: 望遠鏡を覗いている時に歩こうとしたら離れる (そのフレームは上の条件で移動しない)
   if (lying && (fwd !== 0 || str !== 0 || dashTouch)) standUpFromHammock();   // v5.68: ハンモックで寝ていたら、動いた瞬間に起きる
   const sin = Math.sin(yaw), cos = Math.cos(yaw);
   mx = (-sin * fwd + cos * str);
@@ -3714,6 +3729,7 @@ function renderLoop() {
     camera.position.set(pos.x, camY, pos.z);
     camera.rotation.set(camPitch, camYaw, 0);
   }
+  if (scopeMode) updateScopeCamera();   // v5.83: 望遠鏡を覗いている間は、通常カメラの代わりに接眼部から街を見る
   // 自分のアバター: 三人称の時だけ表示し、自分の位置・向き・エモートをそのまま反映する。
   // 向きは リモートと同じ式 (yaw + π) — モデルの正面 (+Z) が視線方向を向くので、
   // 後ろに置いたカメラからは後ろ姿が見える
@@ -4155,10 +4171,11 @@ let touchSetupDone = false;
 function setupTouchControlsOnce() { if (!touchSetupDone) { setupTouchControls(); touchSetupDone = true; } }
 
 async function leaveRoom() {
+  if (scopeMode) exitScope();   // v5.83: 望遠鏡を覗いたまま退室しない (ビネットと画角を戻す)
   stopRoomLoops();
   setMusic(false);
   try { await apiAuth('/api/leave', {}); } catch (e) {}
-  for (const el of ['room', 'count', 'topRight', 'chatLog', 'chatBar', 'emoteBar', 'menuPanel', 'helpCard', 'boardBtn', 'boardPanel', 'fwBtn', 'craneBtn', 'cranePanel', 'rideBtn', 'balBtn', 'bathBtn', 'birdBtn', 'flyPad', 'milkBtn', 'mofuBtn', 'milkPanel', 'hugBtn', 'chuBtn', 'parBtn', 'hamBtn', 'shellBtn']) $(el).classList.add('hidden');
+  for (const el of ['room', 'count', 'topRight', 'chatLog', 'chatBar', 'emoteBar', 'menuPanel', 'helpCard', 'boardBtn', 'boardPanel', 'fwBtn', 'craneBtn', 'cranePanel', 'rideBtn', 'balBtn', 'bathBtn', 'birdBtn', 'flyPad', 'milkBtn', 'mofuBtn', 'milkPanel', 'hugBtn', 'chuBtn', 'parBtn', 'hamBtn', 'shellBtn', 'scopeBtn', 'scopeExitBtn']) $(el).classList.add('hidden');
   for (const [, r] of remotes) scene.remove(r.group);
   remotes.clear();
   if (selfAvatar) selfAvatar.group.visible = false;
@@ -4305,7 +4322,7 @@ $('boardInput').addEventListener('keydown', e => {
   else if (e.key === 'Escape') $('boardInput').blur();
 });
 setInterval(() => {
-  if (!inRoom) { $('boardBtn').classList.add('hidden'); $('fwBtn').classList.add('hidden'); $('craneBtn').classList.add('hidden'); $('rideBtn').classList.add('hidden'); $('balBtn').classList.add('hidden'); $('bathBtn').classList.add('hidden'); $('birdBtn').classList.add('hidden'); $('flyPad').classList.add('hidden'); $('wingBtn').classList.add('hidden'); $('wingPad').classList.add('hidden'); $('milkBtn').classList.add('hidden'); $('mofuBtn').classList.add('hidden'); $('hugBtn').classList.add('hidden'); $('chuBtn').classList.add('hidden'); $('gateBtn').classList.add('hidden'); $('parBtn').classList.add('hidden'); $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden'); $('mazeBtn').classList.add('hidden'); $('hintBtn').classList.add('hidden'); $('treeBtn').classList.add('hidden'); $('stoneBtn').classList.add('hidden'); $('fishBtn').classList.add('hidden'); $('fishEatBtn').classList.add('hidden'); $('prayBtn').classList.add('hidden'); $('careBtn').classList.add('hidden'); $('drinkBtn').classList.add('hidden'); return; }
+  if (!inRoom) { $('scopeBtn').classList.add('hidden'); $('scopeExitBtn').classList.add('hidden'); $('boardBtn').classList.add('hidden'); $('fwBtn').classList.add('hidden'); $('craneBtn').classList.add('hidden'); $('rideBtn').classList.add('hidden'); $('balBtn').classList.add('hidden'); $('bathBtn').classList.add('hidden'); $('birdBtn').classList.add('hidden'); $('flyPad').classList.add('hidden'); $('wingBtn').classList.add('hidden'); $('wingPad').classList.add('hidden'); $('milkBtn').classList.add('hidden'); $('mofuBtn').classList.add('hidden'); $('hugBtn').classList.add('hidden'); $('chuBtn').classList.add('hidden'); $('gateBtn').classList.add('hidden'); $('parBtn').classList.add('hidden'); $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden'); $('mazeBtn').classList.add('hidden'); $('hintBtn').classList.add('hidden'); $('treeBtn').classList.add('hidden'); $('stoneBtn').classList.add('hidden'); $('fishBtn').classList.add('hidden'); $('fishEatBtn').classList.add('hidden'); $('prayBtn').classList.add('hidden'); $('careBtn').classList.add('hidden'); $('drinkBtn').classList.add('hidden'); return; }
   const d = Math.hypot(pos.x - BOARD_POS.x, pos.z - BOARD_POS.z);
   $('boardBtn').classList.toggle('hidden', d > 2.6 || flyBird >= 0 || wingMode);   // v5.38: 翼で飛行中は出さない (翼パッドとかぶる)
   const df = Math.hypot(pos.x - FW_POS.x, pos.z - FW_POS.z);
@@ -4356,7 +4373,7 @@ setInterval(() => {
   }
   // v5.33: 翼を持っている人だけ「とぶ」ボタン (常設ボタンは増やさない。他の乗り物に乗っている間は出さない)
   const wb = $('wingBtn');
-  const canWing = !!(me && me.wings) && flyBird < 0 && !ride && !balloonRide && !bathing && !craneOpen && !milkOpen && !quizOpen && !bossFight;   // v5.45: クイズ・ボス戦中は飛ばない
+  const canWing = !!(me && me.wings) && flyBird < 0 && !ride && !balloonRide && !bathing && !craneOpen && !milkOpen && !quizOpen && !bossFight && !scopeMode;   // v5.45: クイズ・ボス戦中は飛ばない。v5.83: 望遠鏡を覗いている間も出さない
   wb.classList.toggle('hidden', !canWing);
   if (canWing) wb.textContent = wingMode ? '🪽 おりる' : '🪽 とぶ';
   // v5.42: 冒険ワールドのボタン (近づいた時だけ出す。常設ボタンは増やさない)
@@ -4376,19 +4393,20 @@ setInterval(() => {
       hb.classList.toggle('hidden', !nearestHammock(pos.x, pos.z, 1.6) || wingMode);
     }
     $('shellBtn').classList.toggle('hidden', !(!lying && shellState && shellState.active && Math.hypot(pos.x - shellState.x, pos.z - shellState.z) < 1.6));
+    $('scopeBtn').classList.toggle('hidden', scopeMode || !nearScope());   // v5.83: 展望デッキの望遠鏡 (デッキの上で望遠鏡のそばにいる時だけ)
   } else if (!inW2()) {
     gb.textContent = '🌀 ゲートに入る';
     gb.classList.toggle('hidden', Math.hypot(pos.x - GATE_TOWN.x, pos.z - GATE_TOWN.z) > 3.2 || wingMode || flyBird >= 0 || ride || balloonRide || bathing || craneOpen);
     const pb2 = $('parBtn');   // v5.68: 楽園ゲート。v5.73: 町の南端へ移設
     pb2.textContent = (PARADISE_OPEN || (me && me.isHost)) ? '🏝 楽園へ行く' : '🏝 楽園ゲート（まだ開いてない）';   // v5.69: 閉じている間はその旨を表示。v5.70: 店主には通常の「楽園へ行く」を出す
     pb2.classList.toggle('hidden', Math.hypot(pos.x - GATE_PAR_TOWN.x, pos.z - GATE_PAR_TOWN.z) > 3.2 || wingMode || flyBird >= 0 || ride || balloonRide || bathing || craneOpen);
-    $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden');
+    $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden'); $('scopeBtn').classList.add('hidden');
     $('mazeBtn').classList.add('hidden'); $('hintBtn').classList.add('hidden'); $('treeBtn').classList.add('hidden'); $('stoneBtn').classList.add('hidden'); $('fishBtn').classList.add('hidden'); $('fishEatBtn').classList.add('hidden'); $('prayBtn').classList.add('hidden'); $('careBtn').classList.add('hidden'); $('drinkBtn').classList.add('hidden');
     if (quizOpen) closeQuiz(); if (fishState) fishState = null;   // v5.45: 町にいる間は試練と釣りを畳む
   } else {
     gb.textContent = '🌀 町へもどる';
     gb.classList.toggle('hidden', Math.hypot(pos.x - GATE_W2.x, pos.z - GATE_W2.z) > 3.4 || wingMode || flyBird >= 0 || bossFight || quizOpen);
-    $('parBtn').classList.add('hidden'); $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden');   // v5.68
+    $('parBtn').classList.add('hidden'); $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden'); $('scopeBtn').classList.add('hidden');   // v5.68
     const mb = $('mazeBtn');
     mb.textContent = inMaze() ? '🌀 迷宮から出る' : '🌀 迷宮に入る';
     mb.classList.toggle('hidden', !(inMaze() || (Math.hypot(pos.x - MAZE_DOOR.x, pos.z - MAZE_DOOR.z) < 2.6 && selfStandY > -5)) || wingMode || bossFight || quizOpen);
@@ -4785,6 +4803,7 @@ async function loadWorld3() {
     world3Group.traverse(o => { if (o.isMesh) o.frustumCulled = true; });
     scene.add(world3Group);
     setupWorld3Props(world3Group);
+    buildTelescope3(world3Group);   // v5.83: 展望デッキの望遠鏡 (部品で組む小道具)
     buildShellProps();
     world3Loaded = true;
     if (!shellState) spawnShell(performance.now());
@@ -4963,7 +4982,7 @@ function updatePetals3(dt) {   // renderLoop から (world3Loaded の時だけ)�
     if (!s) { s = { px: x, pz: z, active: false, acc: 0 }; P.sources.set(key, s); }
     const dist = Math.hypot(x - s.px, z - s.pz);
     const active = !airborne && inFlowerField3(x, z);
-    if (key === 'me') leisureFlowerWalk = active && dist <= 5 && dt > 0 && (dist / dt) > 0.35;   // v5.79: のんびりポイント用 (花びらの発生条件と同一。テレポートしたフレームは歩いたと数えない)
+    if (key === 'me') leisureFlowerWalk = active;   // v5.82: のんびりポイント用。active = 花畑の中 + 空を飛んでいない、で歩かなくても貯まる (ベラの希望)。花びらの発生は今まで通り歩行が必要で、この行とは別
     if (dist > 5) { s.acc = 0; }   // ゲート移動などで跳んだフレームは「歩いた」と数えない
     else if (active) {
       if (!s.active) petal3SpawnAround(x, z, 10);   // 花畑に入った瞬間の一舞い
@@ -6021,6 +6040,135 @@ addEventListener('pagehide', () => {
     try { navigator.sendBeacon('/api/leave', JSON.stringify({ token })); } catch (e) {}
   }
 });
+
+// ---------------- v5.83: 展望デッキの望遠鏡 ----------------
+// ベラの希望: 「山の上の展望台に望遠鏡が合って、覗くと街が観察できるようにならないかな」。
+// 楽園島の丘の展望デッキ (local (-20,-14)、上面 6.03) の北の柵際に、真鍮の望遠鏡を三脚で置く
+// (GLB は作り直さず、three.js の部品で組む)。近づくと「🔭 望遠鏡をのぞく」ボタンが出る (常設ボタンは増やさない)。
+// 覗いている間はカメラが接眼部に移り、画角 10° の望遠で北の海の向こうの街を見る。ドラッグで ±12°/±6° まで振れる。
+// 離れるのは「やめる」ボタン・Esc・移動入力。エリア移動や状態変化でも renderLoop 先頭の判定で必ず解除される。
+// 覗いている間は yaw を 0 (北=街向き) に保つので、他の人からはデッキで望遠鏡を覗く姿が見える (heartbeat の yaw 中継)。
+const SCOPE_LOCAL = { x: -20, z: -16.0 };            // 望遠鏡の足元 (島 local)。ワールドでは (-20, 584)
+const SCOPE_DECK_Y = 6.03;                            // デッキ上面 (w3H のデッキ矩形と同じ高さ)
+const SCOPE_POS = { x: -20, z: 584 };                 // 近接判定の中心 (ワールド座標)
+const SCOPE_STAND = { x: -20, z: 585.05 };            // 覗く時に立つ場所 (接眼部の南)
+const SCOPE_EYE = { x: -20, y: 7.07, z: 584.58 };     // カメラ位置 = 接眼部 (ワールド座標)
+const SCOPE_AIM = { x: 0, y: 2, z: -2 };              // パン (0,0) で見る先: 町の中心あたり
+const SCOPE_FOV = 10;                                 // 望遠の画角 (度)
+const SCOPE_FAR = 1600;                               // 覗いている間だけ far を伸ばす (町は約 590m 先。通常の far は 600)
+const SCOPE_PAN_MAX_YAW = 0.21;                       // 左右 ±約12°
+const SCOPE_PAN_MAX_PITCH = 0.105;                    // 上下 ±約6°
+let scopeMode = false;
+let scopePanYaw = 0, scopePanPitch = 0;
+let scopePrevFov = 66, scopePrevFar = 600;
+let telescope3 = null;                                // buildTelescope3 で作る小道具 (覗いている間は自分の画面だけ隠す)
+
+function buildTelescope3(s) {   // loadWorld3 から呼ばれる。s は島グループ (子は local 座標)
+  if (telescope3) return;
+  const g = new THREE.Group();
+  g.position.set(SCOPE_LOCAL.x, SCOPE_DECK_Y, SCOPE_LOCAL.z);
+  const brass = new THREE.MeshStandardMaterial({ color: 0xb08d3e, metalness: 0.75, roughness: 0.35 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x2e3138, metalness: 0.6, roughness: 0.5 });
+  const glassM = new THREE.MeshStandardMaterial({ color: 0x9fd4ff, metalness: 0.1, roughness: 0.15, emissive: 0x1d3a4a });
+  const bar = (ax, ay, az, bx, by, bz, r, mat) => {   // 2点間を結ぶ円柱
+    const a = new THREE.Vector3(ax, ay, az), b = new THREE.Vector3(bx, by, bz);
+    const d = new THREE.Vector3().subVectors(b, a), len = d.length();
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 10), mat);
+    m.position.copy(a).addScaledVector(d, 0.5);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+    g.add(m); return m;
+  };
+  // 三脚: ハブから3本脚 (北西・北東・南)
+  bar(0, 0.95, 0, -0.38, 0.02, -0.22, 0.028, dark);
+  bar(0, 0.95, 0, 0.38, 0.02, -0.22, 0.028, dark);
+  bar(0, 0.95, 0, 0, 0.02, 0.44, 0.028, dark);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.24, 10), dark);
+  hub.position.set(0, 0.97, 0); g.add(hub);
+  const axle = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.07, 0.07), dark);
+  axle.position.set(0, 1.08, 0.01); g.add(axle);
+  for (const sx of [-1, 1]) {
+    const fork = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.2, 0.04), dark);
+    fork.position.set(sx * 0.115, 1.06, 0.01); g.add(fork);
+  }
+  // 筒: 北 (-z) を向けて 7° だけ上向き。+Y 側 (対物側) が太い
+  const tilt = 0.122;   // 7°
+  const dir = new THREE.Vector3(0, Math.sin(tilt), -Math.cos(tilt));
+  const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.052, 0.92, 14), brass);
+  tube.position.set(0, 1.096, 0.0135);
+  tube.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone());
+  g.add(tube);
+  // 対物レンズの縁とガラス
+  const rimC = new THREE.Vector3(0, 1.096, 0.0135).addScaledVector(dir, 0.47);
+  const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.088, 0.06, 14), dark);
+  rim.position.copy(rimC); rim.quaternion.copy(tube.quaternion); g.add(rim);
+  const lens = new THREE.Mesh(new THREE.CircleGeometry(0.07, 14), glassM);
+  lens.position.copy(rimC).addScaledVector(dir, 0.032);
+  lens.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), dir.clone());
+  g.add(lens);
+  // 接眼部 (南の端) とアイカップ
+  bar(0, 1.045, 0.455, 0, 1.032, 0.545, 0.026, dark);
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.046, 0.05, 10), dark);
+  cup.position.set(0, 1.03, 0.555);
+  cup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().negate());
+  g.add(cup);
+  // ファインダー (筒の上に細い筒)
+  bar(0, 1.19, 0.25, 0, 1.245, -0.15, 0.016, brass);
+  s.add(g);
+  telescope3 = g;
+}
+function nearScope() {   // 望遠鏡のボタンが出る条件: デッキの上にいて、望遠鏡のそばにいる時だけ
+  return inW3() && !wingMode && flyBird < 0 && !ride && !balloonRide && !bathing && !lying
+    && selfStandY > 5.5 && Math.hypot(pos.x - SCOPE_POS.x, pos.z - SCOPE_POS.z) <= 1.8;
+}
+function enterScope() {
+  if (scopeMode || !nearScope()) return;
+  pos.x = SCOPE_STAND.x; pos.z = SCOPE_STAND.z;   // 接眼部の後ろに立つ
+  yaw = 0; camOrbit = 0;                          // 街 (北) を向く。そのまま heartbeat で全員に伝わる
+  scopePanYaw = 0; scopePanPitch = 0;
+  scopePrevFov = camera.fov; scopePrevFar = camera.far;
+  scopeMode = true;
+  if (telescope3) telescope3.visible = false;     // 自分の画面では筒が視界を塞がないように (他の人の画面には残る)
+  $('scopeVignette').classList.remove('hidden');
+  $('scopeExitBtn').classList.remove('hidden');
+  $('scopeBtn').classList.add('hidden');
+}
+function exitScope() {
+  if (!scopeMode) return;
+  scopeMode = false;
+  camera.fov = scopePrevFov; camera.far = scopePrevFar; camera.updateProjectionMatrix();   // 画角と far を覗く前に戻す
+  if (telescope3) telescope3.visible = true;
+  $('scopeVignette').classList.add('hidden');
+  $('scopeExitBtn').classList.add('hidden');
+}
+function scopeShouldExit() {   // エリア移動や状態変化で覗くのをやめるべきか (renderLoop 先頭で毎フレーム判定。ゲート移動もこれで畳まれる)
+  return !inW3() || wingMode || flyBird >= 0 || !!ride || balloonRide || bathing || !!lying;
+}
+function scopeMoveIntent() {   // 移動入力があったか (移動そのものは renderLoop の条件で止めてあり、これは解除の判定専用)
+  return !!(keys.KeyW || keys.KeyA || keys.KeyS || keys.KeyD || keys.ArrowUp || keys.ArrowDown || keys.ArrowLeft || keys.ArrowRight
+    || Math.abs(stickVec.x) > 0.3 || Math.abs(stickVec.y) > 0.3 || dashTouch);
+}
+function scopePanBy(dx, dy) {   // ドラッグで視点を振る (マウス・タッチ共用)。符号は一人称ドラッグと同じ感覚 (右へ引くと右を見る)
+  scopePanYaw = Math.max(-SCOPE_PAN_MAX_YAW, Math.min(SCOPE_PAN_MAX_YAW, scopePanYaw - dx * 0.0013));
+  scopePanPitch = Math.max(-SCOPE_PAN_MAX_PITCH, Math.min(SCOPE_PAN_MAX_PITCH, scopePanPitch - dy * 0.0013));
+}
+function scopeLookPoint(panYaw, panPitch) {   // 接眼部から見る先 (パン (0,0) で町の中心)。純粋な計算だけ
+  const dx = SCOPE_AIM.x - SCOPE_EYE.x, dy = SCOPE_AIM.y - SCOPE_EYE.y, dz = SCOPE_AIM.z - SCOPE_EYE.z;
+  const az = Math.atan2(dx, dz) + panYaw;
+  const el = Math.atan2(dy, Math.hypot(dx, dz)) + panPitch;
+  const ce = Math.cos(el);
+  return { x: SCOPE_EYE.x + Math.sin(az) * ce * 100, y: SCOPE_EYE.y + Math.sin(el) * 100, z: SCOPE_EYE.z + Math.cos(az) * ce * 100 };
+}
+function updateScopeCamera() {   // 覗いている間のカメラ (renderLoop の通常カメラの後に上書きする)
+  camera.position.set(SCOPE_EYE.x, SCOPE_EYE.y, SCOPE_EYE.z);
+  camera.fov = SCOPE_FOV; camera.far = SCOPE_FAR; camera.updateProjectionMatrix();
+  const p = scopeLookPoint(scopePanYaw, scopePanPitch);
+  camera.lookAt(p.x, p.y, p.z);
+}
+$('scopeBtn').onclick = () => enterScope();
+$('scopeExitBtn').onclick = () => exitScope();
+addEventListener('keydown', e => {   // Esc で離れる (チャット入力中の Esc は入力欄の blur を優先する)
+  if (e.code === 'Escape' && scopeMode && !chatFocused) exitScope();
+}, true);
 
 // ---------------- 起動 ----------------
 (async () => {
