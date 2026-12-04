@@ -114,6 +114,7 @@
   #slideBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(16,138,180,0.94); color: #fff; border: 1px solid rgba(170,235,255,0.65); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
   #golfBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(38,110,52,0.94); color: #fff; border: 1px solid rgba(170,255,180,0.65); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; touch-action: none; user-select: none; -webkit-user-select: none; }
   #juiceBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(214,120,32,0.94); color: #fff; border: 1px solid rgba(255,224,160,0.65); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
+  #crabBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(216,84,58,0.94); color: #fff; border: 1px solid rgba(255,205,170,0.65); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
   #golfPower { position: fixed; left: 50%; transform: translateX(-50%); bottom: 118px; z-index: 17; width: 180px; height: 10px; background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.55); border-radius: 5px; overflow: hidden; }
   #golfPowerFill { height: 100%; width: 0%; background: linear-gradient(90deg, #7dd87d, #ffd94d, #ff7d4d); }
   #golfPanel { position: fixed; left: 50%; transform: translateX(-50%); bottom: 170px; z-index: 17; background: rgba(22,44,26,0.92); border: 1px solid rgba(160,255,170,0.55); border-radius: 10px; padding: 7px 8px 7px 12px; font-size: 13px; color: #fff; display: flex; gap: 10px; align-items: center; }
@@ -175,7 +176,7 @@
 <div id="authScreen" class="screen">
   <div class="card">
     <h1>StarryApa</h1>
-    <div class="sub">みんなで歩ける小さなお店（v5.90）</div>
+    <div class="sub">みんなで歩ける小さなお店（v5.92）</div>
     <div class="tabs">
       <button id="tabLogin" class="active">ログイン</button>
       <button id="tabRegister">新規登録</button>
@@ -286,6 +287,7 @@
 <button id="scopeExitBtn" class="hidden">🔭 やめる</button>
 <button id="golfBtn" class="hidden">⛳ うつ</button>
 <button id="juiceBtn" class="hidden">🍹 ジュースを飲む</button>
+<button id="crabBtn" class="hidden">🦀 カニをなでる</button>
 <div id="golfPower" class="hidden"><div id="golfPowerFill"></div></div>
 <div id="golfPanel" class="hidden"><span id="golfInfo">⛳ パターゴルフ</span><button id="golfResetBtn">ボールを戻す</button></div>
 <div id="scopeVignette" class="hidden"></div>
@@ -3840,7 +3842,7 @@ function renderLoop() {
   }
   updateMinions(dt, now);   // v5.45: 相棒ミニオンの追従
   if (world2Loaded) { updateTrialDoors(dt); updateAnimals(dt, now); updateFishShadows(now); updateBossVisual(now); tickMazeHint(now); updateCampfire(now); updateShrine(now); }   // v5.45 (v5.54: 迷宮ヒントの星も / v5.58: 焚き火の炎 / v5.59: 祠の星)
-  if (world3Loaded) { updateCrabs(dt, now); updatePetals3(dt); }   // v5.68: カニの放浪 / v5.75: 花びら
+  if (world3Loaded) { updateCrabs(dt, now); updatePetals3(dt); updateOrbs3(now); }   // v5.68: カニの放浪 / v5.75: 花びら / v5.92: 緑オーブの漂いとポップ判定
   updateShells(now);   // v5.68: 貝殻のキラキラ
   if (world3Loaded) updateGolf(dt, now);   // v5.85: パターゴルフ (チャージとボールの転がり)
   for (const gm of parGateMats) gm.emissiveIntensity = PARADISE_OPEN ? 2.2 + Math.sin(now * 0.003) * 0.7 : 0.2;   // v5.68: 楽園ゲートのグロー (両側)。v5.69: 閉じている間は脈動させず暗く固定
@@ -4223,7 +4225,7 @@ async function leaveRoom() {
   stopRoomLoops();
   setMusic(false);
   try { await apiAuth('/api/leave', {}); } catch (e) {}
-  for (const el of ['room', 'count', 'topRight', 'chatLog', 'chatBar', 'emoteBar', 'menuPanel', 'helpCard', 'boardBtn', 'boardPanel', 'fwBtn', 'craneBtn', 'cranePanel', 'rideBtn', 'balBtn', 'bathBtn', 'birdBtn', 'flyPad', 'milkBtn', 'mofuBtn', 'milkPanel', 'hugBtn', 'chuBtn', 'parBtn', 'hamBtn', 'shellBtn', 'juiceBtn', 'scopeBtn', 'scopeExitBtn', 'slideBtn', 'golfBtn', 'golfPanel', 'golfPower']) $(el).classList.add('hidden');
+  for (const el of ['room', 'count', 'topRight', 'chatLog', 'chatBar', 'emoteBar', 'menuPanel', 'helpCard', 'boardBtn', 'boardPanel', 'fwBtn', 'craneBtn', 'cranePanel', 'rideBtn', 'balBtn', 'bathBtn', 'birdBtn', 'flyPad', 'milkBtn', 'mofuBtn', 'milkPanel', 'hugBtn', 'chuBtn', 'parBtn', 'hamBtn', 'shellBtn', 'juiceBtn', 'crabBtn', 'scopeBtn', 'scopeExitBtn', 'slideBtn', 'golfBtn', 'golfPanel', 'golfPower']) $(el).classList.add('hidden');
   for (const [, r] of remotes) scene.remove(r.group);
   remotes.clear();
   if (selfAvatar) selfAvatar.group.visible = false;
@@ -4383,7 +4385,7 @@ $('boardInput').addEventListener('keydown', e => {
   else if (e.key === 'Escape') $('boardInput').blur();
 });
 setInterval(() => {
-  if (!inRoom) { $('scopeBtn').classList.add('hidden'); $('scopeExitBtn').classList.add('hidden'); $('slideBtn').classList.add('hidden'); $('boardBtn').classList.add('hidden'); $('fwBtn').classList.add('hidden'); $('craneBtn').classList.add('hidden'); $('rideBtn').classList.add('hidden'); $('balBtn').classList.add('hidden'); $('bathBtn').classList.add('hidden'); $('birdBtn').classList.add('hidden'); $('flyPad').classList.add('hidden'); $('wingBtn').classList.add('hidden'); $('wingPad').classList.add('hidden'); $('milkBtn').classList.add('hidden'); $('mofuBtn').classList.add('hidden'); $('hugBtn').classList.add('hidden'); $('chuBtn').classList.add('hidden'); $('gateBtn').classList.add('hidden'); $('parBtn').classList.add('hidden'); $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden'); $('juiceBtn').classList.add('hidden'); $('golfBtn').classList.add('hidden'); $('golfPanel').classList.add('hidden'); $('golfPower').classList.add('hidden'); $('mazeBtn').classList.add('hidden'); $('hintBtn').classList.add('hidden'); $('treeBtn').classList.add('hidden'); $('stoneBtn').classList.add('hidden'); $('fishBtn').classList.add('hidden'); $('fishEatBtn').classList.add('hidden'); $('prayBtn').classList.add('hidden'); $('careBtn').classList.add('hidden'); $('drinkBtn').classList.add('hidden'); return; }
+  if (!inRoom) { $('scopeBtn').classList.add('hidden'); $('scopeExitBtn').classList.add('hidden'); $('slideBtn').classList.add('hidden'); $('boardBtn').classList.add('hidden'); $('fwBtn').classList.add('hidden'); $('craneBtn').classList.add('hidden'); $('rideBtn').classList.add('hidden'); $('balBtn').classList.add('hidden'); $('bathBtn').classList.add('hidden'); $('birdBtn').classList.add('hidden'); $('flyPad').classList.add('hidden'); $('wingBtn').classList.add('hidden'); $('wingPad').classList.add('hidden'); $('milkBtn').classList.add('hidden'); $('mofuBtn').classList.add('hidden'); $('hugBtn').classList.add('hidden'); $('chuBtn').classList.add('hidden'); $('gateBtn').classList.add('hidden'); $('parBtn').classList.add('hidden'); $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden'); $('juiceBtn').classList.add('hidden'); $('crabBtn').classList.add('hidden'); $('golfBtn').classList.add('hidden'); $('golfPanel').classList.add('hidden'); $('golfPower').classList.add('hidden'); $('mazeBtn').classList.add('hidden'); $('hintBtn').classList.add('hidden'); $('treeBtn').classList.add('hidden'); $('stoneBtn').classList.add('hidden'); $('fishBtn').classList.add('hidden'); $('fishEatBtn').classList.add('hidden'); $('prayBtn').classList.add('hidden'); $('careBtn').classList.add('hidden'); $('drinkBtn').classList.add('hidden'); return; }
   const d = Math.hypot(pos.x - BOARD_POS.x, pos.z - BOARD_POS.z);
   $('boardBtn').classList.toggle('hidden', d > 2.6 || flyBird >= 0 || wingMode);   // v5.38: 翼で飛行中は出さない (翼パッドとかぶる)
   const df = Math.hypot(pos.x - FW_POS.x, pos.z - FW_POS.z);
@@ -4463,19 +4465,20 @@ setInterval(() => {
     $('golfBtn').classList.toggle('hidden', !(golfCharging || golfNearBall()));
     $('golfPower').classList.toggle('hidden', !golfCharging);
     $('juiceBtn').classList.toggle('hidden', !nearJuice());   // v5.88: 売店カウンターの前だけ
+    $('crabBtn').classList.toggle('hidden', !nearestCrabToPet());   // v5.91: なでられるカニ (大喜び中・休憩中でない) のそばだけ
   } else if (!inW2()) {
     gb.textContent = '🌀 ゲートに入る';
     gb.classList.toggle('hidden', Math.hypot(pos.x - GATE_TOWN.x, pos.z - GATE_TOWN.z) > 3.2 || wingMode || flyBird >= 0 || ride || balloonRide || bathing || craneOpen);
     const pb2 = $('parBtn');   // v5.68: 楽園ゲート。v5.73: 町の南端へ移設
     pb2.textContent = (PARADISE_OPEN || (me && me.isHost)) ? '🏝 楽園へ行く' : '🏝 楽園ゲート（まだ開いてない）';   // v5.69: 閉じている間はその旨を表示。v5.70: 店主には通常の「楽園へ行く」を出す
     pb2.classList.toggle('hidden', Math.hypot(pos.x - GATE_PAR_TOWN.x, pos.z - GATE_PAR_TOWN.z) > 3.2 || wingMode || flyBird >= 0 || ride || balloonRide || bathing || craneOpen);
-    $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden'); $('juiceBtn').classList.add('hidden'); $('scopeBtn').classList.add('hidden'); $('slideBtn').classList.add('hidden'); $('golfBtn').classList.add('hidden'); $('golfPanel').classList.add('hidden'); $('golfPower').classList.add('hidden');
+    $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden'); $('juiceBtn').classList.add('hidden'); $('crabBtn').classList.add('hidden'); $('scopeBtn').classList.add('hidden'); $('slideBtn').classList.add('hidden'); $('golfBtn').classList.add('hidden'); $('golfPanel').classList.add('hidden'); $('golfPower').classList.add('hidden');
     $('mazeBtn').classList.add('hidden'); $('hintBtn').classList.add('hidden'); $('treeBtn').classList.add('hidden'); $('stoneBtn').classList.add('hidden'); $('fishBtn').classList.add('hidden'); $('fishEatBtn').classList.add('hidden'); $('prayBtn').classList.add('hidden'); $('careBtn').classList.add('hidden'); $('drinkBtn').classList.add('hidden');
     if (quizOpen) closeQuiz(); if (fishState) fishState = null;   // v5.45: 町にいる間は試練と釣りを畳む
   } else {
     gb.textContent = '🌀 町へもどる';
     gb.classList.toggle('hidden', Math.hypot(pos.x - GATE_W2.x, pos.z - GATE_W2.z) > 3.4 || wingMode || flyBird >= 0 || bossFight || quizOpen);
-    $('parBtn').classList.add('hidden'); $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden'); $('juiceBtn').classList.add('hidden'); $('scopeBtn').classList.add('hidden'); $('slideBtn').classList.add('hidden'); $('golfBtn').classList.add('hidden'); $('golfPanel').classList.add('hidden'); $('golfPower').classList.add('hidden');   // v5.68
+    $('parBtn').classList.add('hidden'); $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden'); $('juiceBtn').classList.add('hidden'); $('crabBtn').classList.add('hidden'); $('scopeBtn').classList.add('hidden'); $('slideBtn').classList.add('hidden'); $('golfBtn').classList.add('hidden'); $('golfPanel').classList.add('hidden'); $('golfPower').classList.add('hidden');   // v5.68
     const mb = $('mazeBtn');
     mb.textContent = inMaze() ? '🌀 迷宮から出る' : '🌀 迷宮に入る';
     mb.classList.toggle('hidden', !(inMaze() || (Math.hypot(pos.x - MAZE_DOOR.x, pos.z - MAZE_DOOR.z) < 2.6 && selfStandY > -5)) || wingMode || bossFight || quizOpen);
@@ -4876,6 +4879,7 @@ async function loadWorld3() {
     buildShellProps();
     buildGolf3(world3Group);   // v5.85: パターゴルフのグリーン一式 (部品で組む)
     buildSlide3(world3Group);   // v5.89: 山頂滑り台 (ループ付き) のシュート一式 (部品で組む)
+    buildOrbs3(world3Group);    // v5.92: 楽園の空の緑オーブ (部品で組む)
     world3Loaded = true;
     if (!shellState) spawnShell(performance.now());
   } catch (e) { console.warn('world3 load failed', e); }
@@ -4905,7 +4909,7 @@ function setupWorld3Props(s) {   // カニのピボット化と、炎・グロ�
     s.add(pivot);
     pivot.attach(m);
     const offY = m.position.y - c.y;
-    crabs.push({ pivot, home: { x: c.x, z: c.z - 600 }, tx: c.x, tz: c.z - 600, heading: Math.random() * 6.28, wait: Math.random() * 3, radius: 5, speed: 0.55, phase: Math.random() * 6.28, offY });
+    crabs.push({ pivot, home: { x: c.x, z: c.z - 600 }, tx: c.x, tz: c.z - 600, heading: Math.random() * 6.28, wait: Math.random() * 3, radius: 5, speed: 0.55, phase: Math.random() * 6.28, offY, joyT: null, restUntil: 0, heart: null, heartY: 0 });   // v5.91: joyT=大喜びの経過秒 (null=なし) / restUntil=休憩の期限 (performance.now) / heart=なでた時のハート (初回のなでなでで用意する)
   }
   buildFlowerField3(s);   // v5.75: お花畑 (飾り。減らない)
   buildPetals3();          // v5.75: 花びらのパーティクルプール
@@ -4913,6 +4917,19 @@ function setupWorld3Props(s) {   // カニのピボット化と、炎・グロ�
 function updateCrabs(dt, now) {   // カニの放浪 (ワールド2の動物と同じ方式。各クライアントが同じように放浪させる ambience)
   for (const a of crabs) {
     const p = a.pivot.position;
+    // v5.91: なでられたカニは放浪を止める (大喜び 1.5秒 → 休憩 60秒)。演出が付いていないカニは従来どおり放浪する
+    if (a.joyT != null) {
+      a.joyT += dt;
+      const k = a.joyT / CRAB_JOY_SECONDS;
+      if (k >= 1) { a.joyT = null; a.restUntil = now + CRAB_REST_MS; if (a.heart) a.heart.visible = false; }
+      else {
+        p.y = groundH(p.x, p.z + 600) + a.offY + Math.abs(Math.sin(k * Math.PI * 3)) * 0.13;   // その場で3回はねる
+        a.pivot.rotation.y = a.heading + k * Math.PI * 2;   // うれしくて1回転
+        if (a.heart) { a.heart.visible = true; a.heart.position.y = a.heartY + Math.sin(k * Math.PI) * 0.07; }
+        continue;
+      }
+    }
+    if (a.restUntil && now < a.restUntil) { p.y = groundH(p.x, p.z + 600) + a.offY; continue; }   // 休憩中: 満足してその場でじっとしている
     if (a.wait > 0) { a.wait -= dt; }
     else {
       const dx = a.tx - p.x, dz = a.tz - p.z, d = Math.hypot(dx, dz);
@@ -4937,6 +4954,149 @@ function updateCrabs(dt, now) {   // カニの放浪 (ワールド2の動物と�
     p.y = groundH(p.x, p.z + 600) + a.offY + (a.wait <= 0 ? Math.abs(Math.sin(now * 0.012 + a.phase)) * 0.03 : 0);
   }
   for (const f of w3Flames) { const s = 1 + Math.sin(now * 0.02 + f.position.x * 3.1) * 0.15; f.scale.set(s, 1 + Math.sin(now * 0.017 + f.position.z * 2.3) * 0.2, s); }
+}
+// ---------------- v5.91: 楽園島のカニなでなで ----------------
+// ベラの希望: 「カニをなでるとカニが大喜びしてポイント」。
+// カニに近づくと「🦀 カニをなでる」が出て、なでるとそのカニがその場で3回はねて
+// 1回転し、頭上にハートが出る (大喜び、約1.5秒)。そのあと満足して60秒休憩する
+// (休憩中はなでられない)。ポイントは /api/points/earn 'crab' (+1pt、日次上限20、
+// サーバー v5.47)。上限の日も大喜びはする (ポイントだけ来ない。ゴルフ・滑り台と
+// 同じ無言方式で、エラートーストは出さない)。
+// カニの位置は各端末の ambience (ワールド2の動物と同じ) なので、なでなでの状態も
+// この端末だけ (サーバー中継なし、当たり判定・リージョンの変更なし)。
+const CRAB_JOY_SECONDS = 1.5;   // 大喜びの長さ (秒)
+const CRAB_REST_MS = 60000;     // 休憩の長さ (ms)
+const CRAB_PET_RANGE = 1.6;     // なでられる距離 (m)
+function nearestCrabToPet() {   // なでられる一番近いカニ (大喜び中・休憩中は対象外)。カニの pivot は島 local 座標なので自分の z は -600 して比べる
+  if (!inW3()) return null;
+  let best = null, bd = CRAB_PET_RANGE;
+  for (const a of crabs) {
+    if (a.joyT != null) continue;
+    if (a.restUntil && performance.now() < a.restUntil) continue;
+    const d = Math.hypot(pos.x - a.pivot.position.x, (pos.z - 600) - a.pivot.position.z);
+    if (d <= bd) { bd = d; best = a; }
+  }
+  return best;
+}
+function petCrab(a) {   // なでる: 大喜びを開始してポイントを申告する (上限の日は added=0 でトーストなし、大喜びだけする)
+  if (!a || a.joyT != null) return;
+  if (a.restUntil && performance.now() < a.restUntil) return;
+  if (!a.heart) {   // ハートは初回のなでなでで用意する (ワールド2の世話ハート heartTexture を共用)。甲羅の少し上に置く
+    const bb = new THREE.Box3().setFromObject(a.pivot);
+    a.heartY = (bb.max.y - a.pivot.position.y) + 0.2;
+    const heart = new THREE.Sprite(new THREE.SpriteMaterial({ map: heartTexture(), transparent: true, depthWrite: false }));
+    heart.scale.set(0.3, 0.3, 1);
+    heart.position.y = a.heartY;
+    heart.visible = false;
+    a.pivot.add(heart);
+    a.heart = heart;
+  }
+  a.joyT = 0;
+  earnPoints('crab');
+}
+$('crabBtn').onclick = () => { petCrab(nearestCrabToPet()); };
+// ---------------- v5.92: 楽園の空の緑オーブ ----------------
+// ベラの希望: 「飛行して浮いてる緑色のやつに当たるとパーンとはじけてポイント」。
+// 楽園島の空に緑色の楕円オーブが10個、ゆっくり上下に漂っている。翼で飛行中に
+// 体が触れると (中心同士 0.9m 以内) パーンとはじけて緑のキラキラが飛び、
+// /api/points/earn 'orb' (+2pt、日次上限10、サーバー v5.48) が入る。
+// はじけたオーブは約45秒で同じ場所 (アンカー固定) にそっと戻る。
+// 上限の日もはじける (ポイントだけ来ない。カニ・ゴルフと同じ無言方式)。
+// オーブはこの端末だけの飾り (カニと同じ ambience。中継・当たり判定・
+// リージョンの変更なし)。歩行・ジャンプ・寝転び・泳ぎでは絶対にはじけない
+// (接触判定は wingMode の時だけ。一番低いオーブでも地表から 4m 上にある)。
+const ORB_SPOTS = [   // { x, z (島 local), h (地表からの高さ m) }。地表の高さは w3H で引く
+  { x: -20, z: -14, h: 5 },    // 展望の丘の上 (地表 6.03)
+  { x: -33, z: -28, h: 9 },    // 北西の斜面の上
+  { x: 0,   z: -32, h: 12 },   // 北の空
+  { x: 22,  z: -18, h: 7 },    // 北東
+  { x: 38,  z: 4,   h: 11 },   // 東 (ゴルフ場の上)
+  { x: 6,   z: 8,   h: 8 },    // 島の中央
+  { x: 30,  z: 32,  h: 6 },    // 南東の岸
+  { x: 18,  z: 30,  h: 4 },    // ラグーンの上 (一番低い)
+  { x: -30, z: 30,  h: 10 },   // 南西
+  { x: -8,  z: -2,  h: 13 }    // 一番高い (丘の北東)
+];
+const ORB_POP_RANGE = 0.9;      // 体の中心とオーブ中心がこの距離 (m) 以内ではじける
+const ORB_RESPAWN_MS = 45000;   // はじけてから戻るまで (ms)
+const ORB_BOB = 0.35;           // 上下の漂いの振幅 (m)
+const ORBFX_RGB = [[0.45, 1, 0.5], [0.25, 0.9, 0.4], [1, 1, 1], [0.7, 1, 0.55]];   // 緑・濃緑・白・黄緑
+let orbs3 = [];                 // { mesh, x, z, baseY, phase, alive, respawnAt }
+function buildOrbs3(s) {   // loadWorld3 から呼ばれる。s は島グループ (小物は local 座標で置く)
+  if (orbs3.length) return;
+  const geo = new THREE.SphereGeometry(0.34, 18, 14);
+  for (let i = 0; i < ORB_SPOTS.length; i++) {
+    const sp = ORB_SPOTS[i];
+    const mat = new THREE.MeshStandardMaterial({ color: 0x53e06a, emissive: 0x2fbf4e, emissiveIntensity: 0.85, roughness: 0.35 });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.scale.set(1, 1.25, 1);   // 縦長の楕円
+    const baseY = w3H(sp.x, sp.z) + sp.h;
+    mesh.position.set(sp.x, baseY, sp.z);
+    s.add(mesh);
+    orbs3.push({ mesh, x: sp.x, z: sp.z, baseY, phase: i * 1.37, alive: true, respawnAt: 0 });
+  }
+}
+function orbYAt(o, now) { return o.baseY + Math.sin(now * 0.0011 + o.phase) * ORB_BOB; }
+function orbBurst(x, y, z) {   // 貝拾いのキラキラプール (shellFx) を緑で使い回す。座標はワールド
+  if (!shellFx) return;
+  for (let k = 0; k < 22; k++) {
+    const a = Math.random() * Math.PI * 2, sp = 0.5 + Math.random() * 1.1;
+    const rgb = ORBFX_RGB[(Math.random() * ORBFX_RGB.length) | 0];
+    shellFxSpawn(x + Math.cos(a) * 0.15, y, z + Math.sin(a) * 0.15,
+      Math.cos(a) * sp, 0.6 + Math.random() * 1.4, Math.sin(a) * sp,
+      1.1, 0.7 + Math.random() * 0.3, rgb, 0.08 + Math.random() * 0.05);
+  }
+}
+function orbPopSound() {   // 「パーン」: ノイズの破裂 + ピッチの下がるポン (貝チャイムと同じ audioCtx を共用、音声ファイルなし)
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const t0 = audioCtx.currentTime;
+    const nb = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * 0.09), audioCtx.sampleRate);
+    const nd = nb.getChannelData(0);
+    for (let i = 0; i < nd.length; i++) nd[i] = (Math.random() * 2 - 1) * (1 - i / nd.length);
+    const ns = audioCtx.createBufferSource(); ns.buffer = nb;
+    const nf = audioCtx.createBiquadFilter(); nf.type = 'bandpass'; nf.frequency.value = 1700; nf.Q.value = 0.9;
+    const ng = audioCtx.createGain();
+    ng.gain.setValueAtTime(0.5, t0);
+    ng.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.1);
+    ns.connect(nf).connect(ng).connect(audioCtx.destination);
+    ns.start(t0);
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(620, t0);
+    o.frequency.exponentialRampToValueAtTime(110, t0 + 0.13);
+    g.gain.setValueAtTime(0.22, t0);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.14);
+    o.connect(g).connect(audioCtx.destination);
+    o.start(t0); o.stop(t0 + 0.16);
+  } catch (e) {}
+}
+function popOrb(o, now) {   // はじける: 消えて、キラキラと音とポイント。上限の日 (added=0) も演出は同じ (ポイントのトーストだけ出ない)
+  if (!o.alive) return;
+  o.alive = false;
+  o.mesh.visible = false;
+  o.respawnAt = now + ORB_RESPAWN_MS;
+  orbBurst(o.x, o.mesh.position.y, o.z + 600);
+  orbPopSound();
+  earnPoints('orb');
+}
+function updateOrbs3(now) {   // renderLoop から毎フレーム (world3Loaded の時だけ呼ばれる)
+  for (const o of orbs3) {
+    if (!o.alive) {
+      if (now >= o.respawnAt) { o.alive = true; o.mesh.visible = true; }
+      else continue;
+    }
+    o.mesh.position.y = orbYAt(o, now);
+    o.mesh.rotation.y = now * 0.0006 + o.phase;
+  }
+  if (!wingMode || !inW3()) return;   // 触ってはじけるのは翼で飛行中だけ
+  const cy = groundHS(pos.x, pos.z) + rideY + 0.5;   // 自分の体の中心 (足元 + 0.5)
+  for (const o of orbs3) {
+    if (!o.alive) continue;
+    const dx = pos.x - o.x, dy = cy - o.mesh.position.y, dz = pos.z - (o.z + 600);
+    if (dx * dx + dy * dy + dz * dz < ORB_POP_RANGE * ORB_POP_RANGE) popOrb(o, now);
+  }
 }
 // ---------------- v5.75: 楽園島のお花畑と花びら ----------------
 // 島の中央西寄りの草地 (local (-12,10)、半径9m) のお花畑。高原の花畑 (buildFlowers) と同じ方式で
