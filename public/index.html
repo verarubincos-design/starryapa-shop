@@ -165,7 +165,7 @@
 <div id="authScreen" class="screen">
   <div class="card">
     <h1>StarryApa</h1>
-    <div class="sub">みんなで歩ける小さなお店（v5.78）</div>
+    <div class="sub">みんなで歩ける小さなお店（v5.80）</div>
     <div class="tabs">
       <button id="tabLogin" class="active">ログイン</button>
       <button id="tabRegister">新規登録</button>
@@ -521,6 +521,46 @@ async function earnPoints(kind) {
     applyPoints(data.points, data.added || 0);
   } catch (e) {}
 }
+
+// ---------------- v5.79: 楽園でのんびりポイント (花畑・ハンモック・泳ぎ) ----------------
+// 花畑を歩く / ハンモックで寝る / 泳ぐ、を続けていると少しずつポイントが入る (ベラの希望)。
+// 秒数のバンクはこの端末のメモリだけ (リロードで消える)。上限はサーバー側の日次キャップで、
+// added=0 が返ったら (上限) その種類はこのセッション中もう送らない (表示もしない)。
+// 失敗したらバンクを戻して次の tick で再送する。トーストと残高更新は貝拾いと同じ applyPoints 経路。
+const LEISURE_NEED = { flower: 20, hammock: 30, swim: 20 };   // +1pt までに必要な秒数
+const leisureBank = { flower: 0, hammock: 0, swim: 0 };
+const leisureCapped = { flower: false, hammock: false, swim: false };
+const leisureBusy = { flower: false, hammock: false, swim: false };
+let leisureFlowerWalk = false;   // updatePetals3 の feed が毎フレーム入れる: 花畑の中を歩いている (花びらの発生条件と同一)
+let selfSwimming = false;        // renderLoop が毎フレーム入れる: 自分が泳いでいる (背泳ぎ含む)
+let leisureLast = null;
+async function leisureEarn(kind) {
+  leisureBusy[kind] = true;
+  try {
+    const { data } = await apiAuth('/api/points/earn', { kind });
+    if (data && data.added) applyPoints(data.points, data.added);
+    else { leisureCapped[kind] = true; leisureBank[kind] = 0; }   // added=0 = 日次上限
+  } catch (e) {
+    leisureBank[kind] += LEISURE_NEED[kind];   // 失敗: バンクを戻して次の tick で再送する
+  }
+  leisureBusy[kind] = false;
+}
+function leisureTick(nowMs) {
+  if (!me) { leisureLast = nowMs; return; }   // ログイン前は何もしない
+  if (leisureLast === null) { leisureLast = nowMs; return; }
+  const dt = Math.min(Math.max((nowMs - leisureLast) / 1000, 0), 2);   // タブが裏に回った分は数えない (最大2秒まで)
+  leisureLast = nowMs;
+  if (leisureFlowerWalk && !leisureCapped.flower) leisureBank.flower += dt;
+  if (lying && !leisureCapped.hammock) leisureBank.hammock += dt;
+  if (selfSwimming && !leisureCapped.swim) leisureBank.swim += dt;
+  for (const kind of ['flower', 'hammock', 'swim']) {
+    if (!leisureCapped[kind] && !leisureBusy[kind] && leisureBank[kind] >= LEISURE_NEED[kind]) {
+      leisureBank[kind] -= LEISURE_NEED[kind];
+      leisureEarn(kind);
+    }
+  }
+}
+setInterval(() => leisureTick(performance.now()), 1000);
 // v5.40: 店主はこのパネルから羽・人形の解放を自分でできる
 async function loadAllPts() {
   const box = $('allPtsBox');
@@ -1877,6 +1917,11 @@ function groundH(x, z) {
 function inRegion(x, z) {
   const E = 1e-6;
   for (const [a, b, c, d] of REGIONS) if (x >= a - E && x <= b + E && z >= c - E && z <= d + E) return true;
+  // v5.80: 楽園島の周りの海は、島の中心から半径58の円でも歩ける (飛行の範囲と同じ半径)。
+  // 歩行範囲が四角 [-54,54] だけだと、東西南北では泳げる深さ (0.30m) に達する r≈54.3 の手前で
+  // 止まってしまい、海に入っても泳げなかった (ベラの実地報告)。四角の角 (対角) は今まで通り
+  // 歩けるので、範囲は四角と円の和集合にする。カメラの範囲は元から ±66 で円の外側まで覆っている
+  if (z > 300) { const lx = x, lz = z - 600; if (lx * lx + lz * lz <= 58 * 58) return true; }
   return false;
 }
 function collide(nx, nz) {
@@ -3678,8 +3723,9 @@ function renderLoop() {
     const selfSpeed = swimSelfPrev ? Math.hypot(pos.x - swimSelfPrev.x, pos.z - swimSelfPrev.z) / Math.max(dt, 0.001) : 0;   // v5.76: かき手の速さ判定用
     swimSelfPrev = { x: pos.x, z: pos.z };
     if (lying) {   // v5.68: ハンモックで寝ている姿勢 (エモートの傾きは使わない)
+      selfSwimming = false;   // v5.79: 寝ている間は泳いでいない
       applyLiePose(selfAvatar, lying.h, now);
-    } else if (updateSwimPose(selfAvatar, pos.x, pos.z, yaw, now, dt, selfSpeed, wingMode || flyBird >= 0 || ride || balloonRide || bathing)) {   // v5.76: 水の中ではクロール (飛行中は泳がない)
+    } else if ((selfSwimming = updateSwimPose(selfAvatar, pos.x, pos.z, yaw, now, dt, selfSpeed, wingMode || flyBird >= 0 || ride || balloonRide || bathing))) {   // v5.76: 水の中ではクロール (飛行中は泳がない)。v5.79: 戻り値をのんびりポイント用に記録 (背泳ぎ中も true)
     } else {
       selfAvatar.group.position.set(pos.x, groundHS(pos.x, pos.z) + rideY + sfx.yOff, pos.z);
       selfAvatar.group.rotation.y = yaw + Math.PI;
@@ -4917,6 +4963,7 @@ function updatePetals3(dt) {   // renderLoop から (world3Loaded の時だけ)�
     if (!s) { s = { px: x, pz: z, active: false, acc: 0 }; P.sources.set(key, s); }
     const dist = Math.hypot(x - s.px, z - s.pz);
     const active = !airborne && inFlowerField3(x, z);
+    if (key === 'me') leisureFlowerWalk = active && dist <= 5 && dt > 0 && (dist / dt) > 0.35;   // v5.79: のんびりポイント用 (花びらの発生条件と同一。テレポートしたフレームは歩いたと数えない)
     if (dist > 5) { s.acc = 0; }   // ゲート移動などで跳んだフレームは「歩いた」と数えない
     else if (active) {
       if (!s.active) petal3SpawnAround(x, z, 10);   // 花畑に入った瞬間の一舞い
