@@ -165,7 +165,7 @@
 <div id="authScreen" class="screen">
   <div class="card">
     <h1>StarryApa</h1>
-    <div class="sub">みんなで歩ける小さなお店（v5.76）</div>
+    <div class="sub">みんなで歩ける小さなお店（v5.78）</div>
     <div class="tabs">
       <button id="tabLogin" class="active">ログイン</button>
       <button id="tabRegister">新規登録</button>
@@ -4618,6 +4618,8 @@ function standUpFromHammock() {
   selfStandY = groundH(pos.x, pos.z);
 }
 // ---------------- v5.76: 水に入るとクロールで泳ぐ ----------------
+// v5.78: ベラの実地報告で2点調整 — (1) 体をもっと浮き気味に (SWIM_RIDE 0.19→0.08)、
+// (2) たまに背泳ぎになる (名前+時刻で決まる 24 秒周期・6 秒間、0.6 秒かけて横に転がる。腕は逆回転)。
 // ベラの仕様: 「水 (湖と海) に入ると横になって左右に体を揺らしながら両手を交互にぐるぐるまわす」。
 // 泳ぐかどうかは位置だけで決まる (花びらと同じ方式): 全クライアントが全員の位置と水場を知っているので、
 // サーバー変更なしで自分も他人も同じように泳いで見える。動くのは見た目 (姿勢と腕) だけで、
@@ -4634,6 +4636,24 @@ const SWIM_PITCH = 1.28;                                  // うつ伏せの傾�
 const SWIM_ROLL = 0.26;                                   // 体の左右の揺れ (約15°)
 const SWIM_RATE_MOVE = Math.PI * 2 / 0.9;                 // 動いている時のかき手 (0.9秒で1周)
 const SWIM_RATE_IDLE = Math.PI * 2 / 2.6;                 // 止まっている時のかき手 (ゆっくり)
+const SWIM_RIDE = 0.08;                                   // v5.78: 体の浮く高さ (水面 - SWIM_RIDE × 体長)。v5.76 は 0.19 で沈み気味だったので浮き気味に (ベラの実地報告)
+const SWIM_BACK_CYCLE = 24;                               // v5.78: 背泳ぎの周期 (秒)。この周期ごとに SWIM_BACK_LEN 秒だけ背泳ぎになる
+const SWIM_BACK_LEN = 6;                                  // v5.78: 1回の背泳ぎの長さ (秒)
+const SWIM_BACK_FLIP = 0.6;                               // v5.78: ひっくり返る/戻るのにかける時間 (秒)
+function swimNameHash(s) {   // v5.78: 表示名の簡易ハッシュ (全クライアントで同じ値になる決定的な計算)
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return h;
+}
+function swimBackAmount(name, now) {   // v5.78: 今その人がどれだけ背泳ぎ側か (0=クロール, 1=背泳ぎ)。名前+時刻だけで決まるので全員に同じタイミングで見える
+  const off = (swimNameHash(name || '') % 24000) / 1000;   // 名前ごとに周期の開始を 0〜24 秒ずらす
+  const t = (now / 1000 + off) % SWIM_BACK_CYCLE;
+  if (t >= SWIM_BACK_LEN) return 0;
+  const ss = u => u * u * (3 - 2 * u);                     // smoothstep (出入りをなめらかに)
+  if (t < SWIM_BACK_FLIP) return ss(t / SWIM_BACK_FLIP);
+  if (t > SWIM_BACK_LEN - SWIM_BACK_FLIP) return ss((SWIM_BACK_LEN - t) / SWIM_BACK_FLIP);
+  return 1;
+}
 let swimSelfPrev = null;                                  // 自分の前フレーム位置 (速度の計算用)
 function swimWaterAt(x, z) {   // 泳げる水の中なら水面の高さ、そうでなければ null
   if (z > 300) {   // 楽園島: ラグーンと海 (深さで判定)
@@ -4665,18 +4685,19 @@ function updateSwimPose(av, x, z, yawVal, now, dt, speed, blocked) {   // 泳い
     return false;
   }
   av.swimming = true;
+  const back = swimBackAmount(av.playerName, now);        // v5.78: たまに背泳ぎ (名前+時刻で決定、全クライアント一致)
   const target = speed > 0.35 ? SWIM_RATE_MOVE : SWIM_RATE_IDLE;
   av.swimRate = av.swimRate == null ? target : av.swimRate + (target - av.swimRate) * Math.min(1, dt * 2.5);
-  av.swimPh = (av.swimPh || 0) + av.swimRate * dt;
+  av.swimPh = (av.swimPh || 0) + av.swimRate * dt * (1 - 2 * back);   // v5.78: 背泳ぎ側では腕の回転が逆向きになる (反転中はゆっくり止まって逆回転へ)
   const ph = av.swimPh, len = av.bodyLen || 1;
   const fx = -Math.sin(yawVal), fz = -Math.cos(yawVal);   // 体の正面 (移動コードの前方向と同じ式)
   const half = len * Math.sin(SWIM_PITCH) / 2;            // うつ伏せで体が前に伸びる長さの半分 (体の中心を自分の位置に合わせる)
   const bob = Math.sin(now * 0.0021 + (av.flapPh || 0)) * 0.03 + Math.sin(ph) * 0.012;
-  av.group.position.set(x + fx * half, surf - 0.19 * len + bob, z + fz * half);   // 深さによらず水面に浮かぶ
+  av.group.position.set(x + fx * half, surf - SWIM_RIDE * len + bob, z + fz * half);   // 深さによらず水面に浮かぶ (v5.78: 浮き気味)
   av.group.rotation.y = yawVal + Math.PI;
   av.inner.rotation.x = SWIM_PITCH + Math.sin(now * 0.0016 + (av.flapPh || 0)) * 0.03;
-  av.inner.rotation.z = Math.sin(ph) * SWIM_ROLL;         // かき手に合わせた体の揺れ
-  av.inner.rotation.y = 0;
+  av.inner.rotation.z = Math.sin(ph) * SWIM_ROLL * (1 - 0.3 * back);   // かき手に合わせた体の揺れ (背泳ぎ中は少し小さく)
+  av.inner.rotation.y = Math.PI * back;                   // v5.78: 体の長軸まわりの回転。π で仰向け (背泳ぎ)。0.6秒かけて横に転がってひっくり返る
   applyArmCircle(av.armParts, av.armPivot, ph);               // 右手
   applyArmCircle(av.armPartsL, av.armPivotL, ph + Math.PI);   // 左手は半周ずらす
   return true;
@@ -4944,11 +4965,11 @@ function placeShellMeshes() {
   shellSpark.position.set(shellState.x, y + 0.38, shellState.z);
 }
 function buildShellProps() {
-  const shellMat = new THREE.MeshStandardMaterial({ color: 0xffe3ec, roughness: 0.5 });
+  const shellMat = new THREE.MeshStandardMaterial({ color: 0xffe3ec, roughness: 0.5, transparent: true });   // v5.77: ポップでフェードさせるため transparent
   shellMesh = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 8), shellMat);
   shellMesh.scale.set(1, 0.5, 0.85);
   scene.add(shellMesh);
-  const starMat = new THREE.MeshStandardMaterial({ color: 0xffc93c, emissive: 0xff9d1c, emissiveIntensity: 0.8, roughness: 0.4 });
+  const starMat = new THREE.MeshStandardMaterial({ color: 0xffc93c, emissive: 0xff9d1c, emissiveIntensity: 0.8, roughness: 0.4, transparent: true });
   shellStarMesh = new THREE.Mesh(minionStarGeo(0.17, 0.08), starMat);
   scene.add(shellStarMesh);
   const cv = document.createElement('canvas'); cv.width = cv.height = 64;
@@ -4959,9 +4980,177 @@ function buildShellProps() {
   shellSpark = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
   shellSpark.scale.set(0.8, 0.8, 1);
   scene.add(shellSpark);
+  buildShellFx();   // v5.77: 貝拾いお祝いのキラキラプール
+}
+// ---------------- v5.77: 貝を拾った時の明るいお祝い (キラキラ+ポップ+チャイム+明るいトースト) ----------------
+// 全部この端末だけの演出 (サーバー変更なし、ポイントは従来の /api/points/earn のまま)。
+// キラキラは固定プール90個の THREE.Points 1ドローコール。プールの使い回しだけで毎フレームの割り当てなし。
+const SHELLFX_CAP = 90;
+let shellFx = null;   // { points, posA, colA, alpA, sizA, pool, cursor, lastNow }
+function buildShellFx() {   // buildShellProps から呼ばれる (島が読み込まれた時だけ作る)
+  if (shellFx) return;
+  const geo = new THREE.BufferGeometry();
+  const posA = new Float32Array(SHELLFX_CAP * 3), colA = new Float32Array(SHELLFX_CAP * 3), alpA = new Float32Array(SHELLFX_CAP), sizA = new Float32Array(SHELLFX_CAP);
+  for (let i = 0; i < SHELLFX_CAP; i++) posA[i * 3 + 1] = -999;   // 最初は全部地下に隠しておく
+  geo.setAttribute('position', new THREE.BufferAttribute(posA, 3));
+  geo.setAttribute('aColor', new THREE.BufferAttribute(colA, 3));
+  geo.setAttribute('aAlpha', new THREE.BufferAttribute(alpA, 1));
+  geo.setAttribute('aSize', new THREE.BufferAttribute(sizA, 1));
+  const cv = document.createElement('canvas'); cv.width = cv.height = 64;
+  const c2 = cv.getContext('2d');
+  const gr = c2.createRadialGradient(32, 32, 0, 32, 32, 30);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.4, 'rgba(255,255,255,0.4)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  c2.fillStyle = gr; c2.fillRect(0, 0, 64, 64);
+  c2.fillStyle = 'rgba(255,255,255,0.95)';   // 4方向のスパイクでキラッという形に
+  c2.beginPath();
+  c2.moveTo(32, 1); c2.lineTo(36.5, 27.5); c2.lineTo(63, 32); c2.lineTo(36.5, 36.5); c2.lineTo(32, 63); c2.lineTo(27.5, 36.5); c2.lineTo(1, 32); c2.lineTo(27.5, 27.5); c2.closePath(); c2.fill();
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uTex: { value: new THREE.CanvasTexture(cv) } },
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: 'attribute vec3 aColor; attribute float aAlpha; attribute float aSize;' +
+      'varying vec3 vC; varying float vA;' +
+      'void main(){ vC = aColor; vA = aAlpha;' +
+      ' vec4 mv = modelViewMatrix * vec4(position, 1.0);' +
+      ' gl_PointSize = aSize * (900.0 / -mv.z);' +
+      ' gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'uniform sampler2D uTex; varying vec3 vC; varying float vA;' +
+      'void main(){ float a = texture2D(uTex, gl_PointCoord).a * vA;' +
+      ' if (a < 0.02) discard;' +
+      ' gl_FragColor = vec4(vC, a); }'
+  });
+  const points = new THREE.Points(geo, mat);
+  points.frustumCulled = false;
+  scene.add(points);
+  const pool = [];
+  for (let i = 0; i < SHELLFX_CAP; i++) pool.push({ age: 9, life: 1, x0: 0, y0: -999, z0: 0, vx: 0, vy: 0, vz: 0, grav: 0.6, ph: 0, size: 0.1 });
+  shellFx = { points, posA, colA, alpA, sizA, pool, cursor: 0, lastNow: 0 };
+}
+const SHELLFX_NORMAL_RGB = [[1, 1, 1], [1, 0.84, 0.35], [1, 0.62, 0.78]];   // 白・金・ピンク
+const SHELLFX_RAINBOW_RGB = [[1, 0.85, 0.3], [1, 0.45, 0.35], [1, 0.75, 0.3], [0.55, 0.95, 0.55], [0.45, 0.75, 1], [0.75, 0.6, 1]];   // 金と虹色
+function shellFxSpawn(x, y, z, vx, vy, vz, grav, life, rgb, size) {   // プールを古いものから使い回す (上限を超えて増えない)
+  const P = shellFx, i = P.cursor; P.cursor = (P.cursor + 1) % SHELLFX_CAP;
+  const p = P.pool[i];
+  p.age = 0; p.life = life; p.x0 = x; p.y0 = y; p.z0 = z; p.vx = vx; p.vy = vy; p.vz = vz; p.grav = grav;
+  p.ph = Math.random() * Math.PI * 2; p.size = size;
+  P.colA[i * 3] = rgb[0]; P.colA[i * 3 + 1] = rgb[1]; P.colA[i * 3 + 2] = rgb[2];
+  P.posA[i * 3] = x; P.posA[i * 3 + 1] = y; P.posA[i * 3 + 2] = z;
+  P.points.geometry.attributes.aColor.needsUpdate = true;
+}
+function shellBurst(x, y, z, rare) {   // プレイヤーの周りにキラキラをはじけさせる (通常26個 / レアは60個+金のリング24個)
+  if (!shellFx) return;
+  const burst = (n, pal, spMin, spMax, upMin, upMax, grav) => {
+    for (let k = 0; k < n; k++) {
+      const a = Math.random() * Math.PI * 2, sp = spMin + Math.random() * (spMax - spMin);
+      const rgb = pal[(Math.random() * pal.length) | 0];
+      shellFxSpawn(x + Math.cos(a) * 0.12, y, z + Math.sin(a) * 0.12,
+        Math.cos(a) * sp, upMin + Math.random() * (upMax - upMin), Math.sin(a) * sp,
+        grav, 0.85 + Math.random() * 0.3, rgb, 0.07 + Math.random() * 0.06);
+    }
+  };
+  if (rare) {
+    burst(60, SHELLFX_RAINBOW_RGB, 0.4, 1.3, 1.2, 2.4, 0.9);
+    for (let k = 0; k < 24; k++) {   // 第2弾: 金色のリングが横に広がる
+      const a = (k / 24) * Math.PI * 2 + Math.random() * 0.15, sp = 1.7 + Math.random() * 0.35;
+      shellFxSpawn(x, y + 0.05, z, Math.cos(a) * sp, 0.18, Math.sin(a) * sp, 0.12, 1.0, k % 3 ? [1, 0.85, 0.35] : [1, 1, 1], 0.08 + Math.random() * 0.05);
+    }
+  } else {
+    burst(26, SHELLFX_NORMAL_RGB, 0.3, 0.9, 1.0, 2.0, 0.85);
+  }
+}
+function updateShellFx(now) {   // updateShells から毎フレーム。固定プールと属性配列だけを書き換える
+  const P = shellFx; if (!P) return;
+  const dt = P.lastNow ? Math.min((now - P.lastNow) / 1000, 0.05) : 0;
+  P.lastNow = now;
+  for (let i = 0; i < SHELLFX_CAP; i++) {
+    const p = P.pool[i];
+    if (p.age >= p.life) { if (P.alpA[i] !== 0) { P.alpA[i] = 0; P.posA[i * 3 + 1] = -999; } continue; }
+    p.age += dt;
+    const t = Math.min(p.age / p.life, 1);
+    P.posA[i * 3] = p.x0 + p.vx * p.age;
+    P.posA[i * 3 + 1] = p.y0 + p.vy * p.age - p.grav * p.age * p.age;
+    P.posA[i * 3 + 2] = p.z0 + p.vz * p.age;
+    const tw = 0.72 + 0.28 * Math.sin(p.age * 22 + p.ph);   // チカチカ瞬く
+    P.alpA[i] = (t < 0.12 ? t / 0.12 : 1 - (t - 0.12) / 0.88) * tw;
+    P.sizA[i] = p.size * (0.75 + 0.45 * Math.sin(p.age * 22 + p.ph)) * (1 - t * 0.25);
+  }
+  P.points.geometry.attributes.position.needsUpdate = true;
+  P.points.geometry.attributes.aAlpha.needsUpdate = true;
+  P.points.geometry.attributes.aSize.needsUpdate = true;
+}
+function shellChime(rare) {   // 貝拾いの明るいチャイム (ドアベルと同じ audioCtx を共用、音声ファイルなし)
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const t0 = audioCtx.currentTime;
+    const tone = (f, dt, dur, peak, type) => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = type; o.frequency.value = f;
+      g.gain.setValueAtTime(0.0001, t0 + dt);
+      g.gain.exponentialRampToValueAtTime(peak, t0 + dt + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dt + dur);
+      o.connect(g).connect(audioCtx.destination);
+      o.start(t0 + dt); o.stop(t0 + dt + dur + 0.05);
+    };
+    if (rare) {   // 星の貝: 6音の駆け上がり+キラキラの余韻 (約0.9秒)
+      [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568.0].forEach((f, i) => tone(f, i * 0.06, 0.34, 0.15, 'triangle'));
+      tone(2093.0, 0.38, 0.55, 0.07, 'sine');
+      tone(2637.0, 0.47, 0.5, 0.06, 'sine');
+      tone(3135.98, 0.56, 0.42, 0.05, 'sine');
+    } else {      // 通常: C5-E5-G5-C6 の短いアルペジオ (約0.35秒)
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, i * 0.07, 0.3, 0.16, 'triangle'));
+    }
+  } catch (e) {}
+}
+const SHELL_PARTY_LINES = ['🐚 きれいな貝をひろった！', '🐚 つやつやの貝！', '🐚 ピンクの貝、かわいい！'];
+let shellPop = null;   // { t0, mesh, x, y, z, baseScale:{x,y,z}, spin, baseEmissive, baseEmissiveIntensity }
+function finishShellPop() {   // ポップで変えた見た目を全部もとに戻す
+  if (!shellPop) return;
+  const P = shellPop, m = P.mesh;
+  m.scale.set(P.baseScale.x, P.baseScale.y, P.baseScale.z);
+  m.rotation.y = P.spin;
+  m.material.opacity = 1;
+  m.material.emissive.setHex(P.baseEmissive);
+  m.material.emissiveIntensity = P.baseEmissiveIntensity;
+  shellPop = null;
+}
+function startShellParty(rare, added) {   // 拾えた時のお祝い一式: ポップ+キラキラ+チャイム+明るいトースト
+  if (shellPop) finishShellPop();   // 前のポップが残っていたら先に戻す (連打対策)
+  const mesh = rare ? shellStarMesh : shellMesh;
+  if (mesh && shellState) {
+    shellPop = {
+      t0: performance.now(), mesh, x: shellState.x, z: shellState.z,
+      y: groundH(shellState.x, shellState.z) + (rare ? 0.16 : 0.10),
+      baseScale: { x: mesh.scale.x, y: mesh.scale.y, z: mesh.scale.z },
+      spin: mesh.rotation.y,
+      baseEmissive: mesh.material.emissive.getHex(),
+      baseEmissiveIntensity: mesh.material.emissiveIntensity
+    };
+    mesh.visible = true;
+    mesh.material.emissive.setHex(rare ? 0xff9d1c : 0xff8fb0);   // ポップ中は明るく光る
+    if (shellSpark) shellSpark.visible = true;
+  }
+  shellBurst(pos.x, groundH(pos.x, pos.z) + 0.55, pos.z, rare);
+  shellChime(rare);
+  if (rare) dollToast('🌟 星の貝をひろった！！ ★ +' + added + 'pt ゲット！');
+  else dollToast(SHELL_PARTY_LINES[(Math.random() * SHELL_PARTY_LINES.length) | 0] + ' ★ +' + added + 'pt ゲット！');
+}
+function updateShellPop(now) {   // 拾った貝が約0.5秒で跳ねて回って消える (再出現は約4秒後なので邪魔しない)
+  const P = shellPop; if (!P) return;
+  const t = (now - P.t0) / 500;
+  if (t >= 1) { P.mesh.visible = false; finishShellPop(); placeShellMeshes(); return; }
+  const hop = 1.4 * t * (1 - t);   // 最大 0.35m のホップ
+  const grow = 1 + 0.45 * Math.sin(t * Math.PI);
+  P.mesh.position.set(P.x, P.y + hop, P.z);
+  P.mesh.scale.set(P.baseScale.x * grow, P.baseScale.y * grow, P.baseScale.z * grow);
+  P.mesh.rotation.y = P.spin + t * Math.PI * 3;
+  P.mesh.material.opacity = 1 - t * t;
+  P.mesh.material.emissiveIntensity = P.baseEmissiveIntensity + t * 1.5;
+  if (shellSpark) { shellSpark.position.set(P.x, P.y + hop + 0.28, P.z); const s = 0.8 + t * 0.6; shellSpark.scale.set(s, s, 1); }
 }
 function updateShells(now) {
   if (!shellState || !shellMesh) return;
+  updateShellFx(now);   // v5.77: 貝拾いのキラキラ
+  if (shellPop) updateShellPop(now);   // v5.77: 拾った貝のポップ
   if (!shellState.active) { if (now >= shellState.nextAt) spawnShell(now); return; }
   const bob = Math.sin(now * 0.003) * 0.03, y = groundH(shellState.x, shellState.z);
   if (shellMesh.visible) shellMesh.position.y = y + 0.10 + bob;
@@ -4986,18 +5175,24 @@ $('hamBtn').onclick = () => {
   const h = nearestHammock(pos.x, pos.z, 1.6);
   if (h) lieDown(h);
 };
+let shellPickBusy = false;   // v5.77: 拾う処理の多重実行防止
 $('shellBtn').onclick = async () => {
-  if (!shellState || !shellState.active) return;
+  if (!shellState || !shellState.active || shellPickBusy) return;
   if (Math.hypot(pos.x - shellState.x, pos.z - shellState.z) >= 1.6) return;
   const rare = shellState.rare;
-  shellState.active = false; shellState.nextAt = performance.now() + 4000;   // 約4秒後に別の場所へ
-  placeShellMeshes();
+  shellPickBusy = true;
+  shellState.active = false;   // 先に無効化して二度拾いを防ぐ (メッシュは結果が分かるまで残しておく)
   try {
     const { data } = await apiAuth('/api/points/earn', { kind: rare ? 'shell_rare' : 'shell' });
+    shellState.nextAt = performance.now() + 4000;   // 約4秒後に別の場所へ
     applyPoints(data.points, data.added || 0);
-    if (rare && data.added) dollToast('⭐ 星の貝をひろった！');
-    else if (!data.added) dollToast('今日はもう拾いきったみたい');
-  } catch (e) {}
+    if (data.added) startShellParty(rare, data.added);   // v5.77: 拾えたら明るいお祝い (キラキラ+ポップ+チャイム+トースト)
+    else { placeShellMeshes(); dollToast('今日はもう拾いきったみたい'); }   // 上限に達した日は従来通り、お祝いなし
+  } catch (e) {
+    shellState.nextAt = performance.now() + 4000;   // 失敗時も従来通り、貝は消えて約4秒後に別の場所へ (お祝いはしない)
+    placeShellMeshes();
+  }
+  shellPickBusy = false;
 };
 
 // ---------- v5.42: 冒険ワールドのゲートと仕掛け ----------
