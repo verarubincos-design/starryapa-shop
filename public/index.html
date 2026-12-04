@@ -173,7 +173,7 @@
 <div id="authScreen" class="screen">
   <div class="card">
     <h1>StarryApa</h1>
-    <div class="sub">みんなで歩ける小さなお店（v5.85）</div>
+    <div class="sub">みんなで歩ける小さなお店（v5.87）</div>
     <div class="tabs">
       <button id="tabLogin" class="active">ログイン</button>
       <button id="tabRegister">新規登録</button>
@@ -4222,8 +4222,21 @@ $('btnSaveLog').onclick = () => {
 };
 
 // ---------------- チャット ----------------
-$('chatInput').addEventListener('focus', () => { chatFocused = true; for (const k in keys) keys[k] = false; $('chatLog').classList.add('compact'); });   // v5.45: 入力中はログを小さくして画面を見えるままに
-$('chatInput').addEventListener('blur', () => { chatFocused = false; $('chatLog').classList.remove('compact'); });   // v5.45
+// v5.86: チャットログの大きさが変わった時も、一番下にいる間は一番下へ張り付く
+// (ベラの報告: 入力中 compact で小さくなると最新発言が見えない。今までは発言追加の時にしか一番下へスクロールしていなかった)
+let chatStickBottom = true;   // 一番下 (40px 以内) にいる間は true。履歴を遡って読んでいる時は false にして、大きさが変わっても引っ張らない
+function pinChatLog() { const log = $('chatLog'); log.scrollTop = log.scrollHeight; }
+$('chatLog').addEventListener('scroll', () => {
+  const log = $('chatLog');
+  chatStickBottom = (log.scrollHeight - log.scrollTop - log.clientHeight) <= 40;
+});
+if (typeof ResizeObserver !== 'undefined') {
+  new ResizeObserver(() => { if (chatStickBottom) pinChatLog(); }).observe($('chatLog'));   // compact 切替・スマホのキーボード開閉・回転・タッチレイアウト切替をすべて拾う (変化の途中でも毎回張り直す)
+} else {
+  window.addEventListener('resize', () => { if (chatStickBottom) pinChatLog(); });
+}
+$('chatInput').addEventListener('focus', () => { chatFocused = true; chatStickBottom = true; for (const k in keys) keys[k] = false; $('chatLog').classList.add('compact'); pinChatLog(); });   // v5.45: 入力中はログを小さくして画面を見えるままに / v5.86: 入力中は最新発言が見えるよう一番下へ張り付ける
+$('chatInput').addEventListener('blur', () => { chatFocused = false; $('chatLog').classList.remove('compact'); if (chatStickBottom) pinChatLog(); });   // v5.45 / v5.86: 大きさが戻る時も、張り付き中なら一番下へ
 let chatSending = false;
 async function sendChat() {
   if (chatSending) return; // Enter連打・ボタンの二度押しで二重送信しない
@@ -5507,6 +5520,11 @@ $('btnGateRestart').onclick = () => enterAdventure('fresh');
 $('btnGateClose').onclick = () => closeGatePanel();
 $('gateBtn').onclick = async () => {
   if (!inW2()) {
+    // v5.87: 判定の前にアカウントを読み直す (解放はログイン時にしか me へ反映されなかったので、ゲート前で最新化する。失敗しても今の me のまま判定を続ける)
+    try {
+      const { status, data } = await api('/api/me', { token });
+      if (status === 200 && data && data.account) me = data.account;
+    } catch (e) {}
     if (!(me && me.adv)) { dollToast('1500ポイントで解放される場所みたい…'); return; }
     await fetchAdvState();   // v5.49: 入る前にサーバーの制覇状態を確かめる
     if (advServerProg.cleared) { openGatePanel(); return; }   // v5.49: 制覇済みの人だけ、入り方を選べる
