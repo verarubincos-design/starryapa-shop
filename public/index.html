@@ -165,7 +165,7 @@
 <div id="authScreen" class="screen">
   <div class="card">
     <h1>StarryApa</h1>
-    <div class="sub">みんなで歩ける小さなお店（v5.73）</div>
+    <div class="sub">みんなで歩ける小さなお店（v5.76）</div>
     <div class="tabs">
       <button id="tabLogin" class="active">ログイン</button>
       <button id="tabRegister">新規登録</button>
@@ -3675,8 +3675,11 @@ function renderLoop() {
   if (selfAvatar) {
     selfAvatar.group.visible = thirdPerson;
     const sfx = emoteFrame(selfAvatar, now);
+    const selfSpeed = swimSelfPrev ? Math.hypot(pos.x - swimSelfPrev.x, pos.z - swimSelfPrev.z) / Math.max(dt, 0.001) : 0;   // v5.76: かき手の速さ判定用
+    swimSelfPrev = { x: pos.x, z: pos.z };
     if (lying) {   // v5.68: ハンモックで寝ている姿勢 (エモートの傾きは使わない)
       applyLiePose(selfAvatar, lying.h, now);
+    } else if (updateSwimPose(selfAvatar, pos.x, pos.z, yaw, now, dt, selfSpeed, wingMode || flyBird >= 0 || ride || balloonRide || bathing)) {   // v5.76: 水の中ではクロール (飛行中は泳がない)
     } else {
       selfAvatar.group.position.set(pos.x, groundHS(pos.x, pos.z) + rideY + sfx.yOff, pos.z);
       selfAvatar.group.rotation.y = yaw + Math.PI;
@@ -3707,10 +3710,13 @@ function renderLoop() {
       if (bt > 0 && bt < BAL_CYCLE) { rY = balloonH(bt) + 0.18; r.cur.x = BAL_C.x; r.cur.z = BAL_C.z; }   // v5.25: 高さだけでなく位置もカゴの真ん中に固定 (乗り手側の画面更新が止まっていても、見る側では必ずカゴの中に乗っているように見える)
     }
     r.lastY = groundH(r.cur.x, r.cur.z) + rY;   // v5.13: 怪鳥の配置に使う (エモート分を除いた足元)
+    const rSpeed = r.swimPx == null ? 0 : Math.hypot(r.cur.x - r.swimPx, r.cur.z - r.swimPz) / Math.max(dt, 0.001);   // v5.76: かき手の速さ判定用
+    r.swimPx = r.cur.x; r.swimPz = r.cur.z;
     const rLieH = r.lie ? nearestHammock(r.cur.x, r.cur.z, 2.0) : null;   // v5.68: 寝ている人は一番近いハンモックに寝かせる
     if (rLieH) {
       applyLiePose(r, rLieH, now);
       if (now > (r.zzzAt || 0)) { setBubble(r, '💤'); r.zzzAt = now + 3600; }
+    } else if (updateSwimPose(r, r.cur.x, r.cur.z, r.cur.yaw, now, dt, rSpeed, (r.ry || 0) > 0.6)) {   // v5.76: 水の中ではクロール (高く浮いている=飛行中は泳がない)
     } else {
       r.group.position.set(r.cur.x, r.lastY + fx.yOff, r.cur.z);
       r.group.rotation.y = r.cur.yaw + Math.PI;
@@ -3725,7 +3731,7 @@ function renderLoop() {
   }
   updateMinions(dt, now);   // v5.45: 相棒ミニオンの追従
   if (world2Loaded) { updateTrialDoors(dt); updateAnimals(dt, now); updateFishShadows(now); updateBossVisual(now); tickMazeHint(now); updateCampfire(now); updateShrine(now); }   // v5.45 (v5.54: 迷宮ヒントの星も / v5.58: 焚き火の炎 / v5.59: 祠の星)
-  if (world3Loaded) updateCrabs(dt, now);   // v5.68: カニの放浪
+  if (world3Loaded) { updateCrabs(dt, now); updatePetals3(dt); }   // v5.68: カニの放浪 / v5.75: 花びら
   updateShells(now);   // v5.68: 貝殻のキラキラ
   for (const gm of parGateMats) gm.emissiveIntensity = PARADISE_OPEN ? 2.2 + Math.sin(now * 0.003) * 0.7 : 0.2;   // v5.68: 楽園ゲートのグロー (両側)。v5.69: 閉じている間は脈動させず暗く固定
   if (lying && selfAvatar && now > lying.zzzAt) { setBubble(selfAvatar, '💤'); lying.zzzAt = now + 3600; }   // v5.68: 寝ている間は💤をゆっくり繰り返す
@@ -4547,6 +4553,8 @@ $('wingBtn').onclick = () => {
 // 楽園をオープンする時は、ここを true に変えるだけでいい。島から町への戻りゲートは安全のため常時有効。
 // v5.70: 店主 (me.isHost) だけは false の間も入れる (公開前の店主プレビュー用)。ゲスト向けの見た目 (暗いグロー・閉表示) はそのまま。
 // v5.73: 町側ゲートを公園の西から町の南端へ移設 (島は町の南 z+600 にあるので、冒険ゲートが東を向くのと同じ向きの理屈)。開閉と店主の扱いは不変。
+// v5.74: トーチの炎が高速で往復するバグ修正。GLB の torch_flame は頂点がワールド位置で焼き込まれ原点が遠いため、ゆらめきの scale で炎の位置まで大きく振れていた。setupWorld3Props でジオメトリを自分の中心へ寄せ直す。
+// v5.75: 楽園島にお花畑 (local (-12,10) 半径9m)。中を歩くと足元から色とりどりの花びらが舞い上がる。花はインスタンシングの飾りで、歩いても減ることはない。花びらは固定プール120枚の見た目だけ (GLB・サーバー変更なし)。
 const PARADISE_OPEN = false;
 const GATE_PAR_TOWN = { x: -22.3, z: 37.8 };   // 町側ゲート (町の南端。商店街の服屋とゲーセンの間の道の突き当りの芝生)
 const GATE_PAR_ISLE = { x: 0, z: 556 };        // 島側ゲート (北の浜 local (0,-44))
@@ -4609,6 +4617,70 @@ function standUpFromHammock() {
   pos.x = h.cx - h.az * 1.3; pos.z = h.cz + h.ax * 1.3;   // ハンモックの横に立つ
   selfStandY = groundH(pos.x, pos.z);
 }
+// ---------------- v5.76: 水に入るとクロールで泳ぐ ----------------
+// ベラの仕様: 「水 (湖と海) に入ると横になって左右に体を揺らしながら両手を交互にぐるぐるまわす」。
+// 泳ぐかどうかは位置だけで決まる (花びらと同じ方式): 全クライアントが全員の位置と水場を知っているので、
+// サーバー変更なしで自分も他人も同じように泳いで見える。動くのは見た目 (姿勢と腕) だけで、
+// 自分の移動・地面の計算には一切触らない。
+// 水面と深さは GLB 実測: 冒険の湖は水の円盤が y 0.060〜0.090 (水面 0.09)、歩行の底は地形 0 で深さ 0.09m の浅い湖。
+// 深水部は歩行側の箱 (W2_BOXES) で塞がれているので、湖は「水面の楕円の中 = 湖の中」で判定する。
+// 楽園のラグーンは水の円盤が y -0.080〜-0.050 (水面 -0.05)・底は w3H で -0.55 (深さ 0.50m)、
+// 海は水の円盤が y -0.110〜-0.060 (水面 -0.06)・底は w3H (砂浜 0.3 → 沖 r>=57 で -1.2)。
+// 楽園側は深さ 0.30m 以上で泳ぎ、浅瀬の水遊びでは泳がない。湧き水の池と町の湯船は対象外。
+const SWIM_DEPTH = 0.30;                                  // 泳ぎ始める深さ (楽園側)
+const LAKE2_SURF = 0.09;                                  // 冒険の湖の水面 (GLB実測)
+const LAGOON3_SURF = -0.05, SEA3_SURF = -0.06;            // 楽園のラグーン/海の水面 (GLB実測)
+const SWIM_PITCH = 1.28;                                  // うつ伏せの傾き (約73°: 頭が少しだけ水面から出る)
+const SWIM_ROLL = 0.26;                                   // 体の左右の揺れ (約15°)
+const SWIM_RATE_MOVE = Math.PI * 2 / 0.9;                 // 動いている時のかき手 (0.9秒で1周)
+const SWIM_RATE_IDLE = Math.PI * 2 / 2.6;                 // 止まっている時のかき手 (ゆっくり)
+let swimSelfPrev = null;                                  // 自分の前フレーム位置 (速度の計算用)
+function swimWaterAt(x, z) {   // 泳げる水の中なら水面の高さ、そうでなければ null
+  if (z > 300) {   // 楽園島: ラグーンと海 (深さで判定)
+    const lx = x, lz = z - 600;
+    const ex = (lx - 18) / 15, ez = (lz - 30) / 9.5;
+    const surf = ex * ex + ez * ez <= 1 ? LAGOON3_SURF : SEA3_SURF;   // ラグーンの水面ディスク (GLB実測 15×9.5)
+    return surf - w3H(lx, lz) >= SWIM_DEPTH ? surf : null;
+  }
+  if (x > 300) {   // 冒険ワールドの湖: 水面の楕円 (中心 (567,38)・13×9、GLB実測) の中は湖の中
+    const ex = (x - 567) / 13, ez = (z - 38) / 9;
+    return ex * ex + ez * ez <= 1 ? LAKE2_SURF : null;
+  }
+  return null;   // 町には泳げる水はない
+}
+function applyArmCircle(parts, pivot, ang) {   // 肩を支点に腕を前方向へぐるぐる回す (クロールのかき手)。applyArmRaise の X 軸版
+  if (!parts || !parts.length || !pivot) return;
+  const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), ang);
+  const tmp = new THREE.Vector3();
+  for (const part of parts) {
+    tmp.copy(part.pos0).sub(pivot).applyQuaternion(q).add(pivot);
+    part.node.position.copy(tmp);
+    part.node.quaternion.copy(q).multiply(part.quat0);
+  }
+}
+function updateSwimPose(av, x, z, yawVal, now, dt, speed, blocked) {   // 泳いでいたら姿勢を付け替えて true。水から出たら腕を元に戻す
+  const surf = blocked ? null : swimWaterAt(x, z);
+  if (surf === null) {
+    if (av.swimming) { av.swimming = false; restoreArm(av); }   // ハンモックと同じ「抜ける時に元へ戻す」規律
+    return false;
+  }
+  av.swimming = true;
+  const target = speed > 0.35 ? SWIM_RATE_MOVE : SWIM_RATE_IDLE;
+  av.swimRate = av.swimRate == null ? target : av.swimRate + (target - av.swimRate) * Math.min(1, dt * 2.5);
+  av.swimPh = (av.swimPh || 0) + av.swimRate * dt;
+  const ph = av.swimPh, len = av.bodyLen || 1;
+  const fx = -Math.sin(yawVal), fz = -Math.cos(yawVal);   // 体の正面 (移動コードの前方向と同じ式)
+  const half = len * Math.sin(SWIM_PITCH) / 2;            // うつ伏せで体が前に伸びる長さの半分 (体の中心を自分の位置に合わせる)
+  const bob = Math.sin(now * 0.0021 + (av.flapPh || 0)) * 0.03 + Math.sin(ph) * 0.012;
+  av.group.position.set(x + fx * half, surf - 0.19 * len + bob, z + fz * half);   // 深さによらず水面に浮かぶ
+  av.group.rotation.y = yawVal + Math.PI;
+  av.inner.rotation.x = SWIM_PITCH + Math.sin(now * 0.0016 + (av.flapPh || 0)) * 0.03;
+  av.inner.rotation.z = Math.sin(ph) * SWIM_ROLL;         // かき手に合わせた体の揺れ
+  av.inner.rotation.y = 0;
+  applyArmCircle(av.armParts, av.armPivot, ph);               // 右手
+  applyArmCircle(av.armPartsL, av.armPivotL, ph + Math.PI);   // 左手は半周ずらす
+  return true;
+}
 // 町側の楽園ゲート (クライアント製の小物)。冒険ゲートと見分けられるよう、淡い石 + 水色のグロー + 貝と星
 function buildParadiseGateTown() {
   const g = new THREE.Group();
@@ -4655,7 +4727,18 @@ function setupWorld3Props(s) {   // カニのピボット化と、炎・グロ�
   const crabMeshes = [];
   s.traverse(o => {
     if (o.isMesh && o.name === 'gate3_glow') { o.material = o.material.clone(); parGateMats.push(o.material); }
-    if (o.isMesh && o.name === 'torch_flame') w3Flames.push(o);
+    if (o.isMesh && o.name.startsWith('torch_flame')) {
+      // v5.74: 炎のジオメトリは頂点が島ローカル位置で焼き込まれていてメッシュ原点 (0,0,0) から遠い。
+      // そのまま scale でゆらめかせると炎の「位置」まで数m振れてしまう (ゲート前で白い炎が高速往復していた原因)。
+      // bbox 中心を原点に寄せ、その分だけメッシュ位置をずらして、scale が自分の中心で効くようにする。
+      // 名前は前方一致: GLB の torch_flame.001 等は GLTFLoader が '.' を除去して torch_flame001 になるため、
+      // 完全一致ではゲート前の1つしか拾えていなかった (残り3つは揺れもしていなかった)。カニと同じ前方寄せの拾い方にする。
+      o.geometry.computeBoundingBox();
+      const fc = o.geometry.boundingBox.getCenter(new THREE.Vector3());
+      o.geometry.translate(-fc.x, -fc.y, -fc.z);
+      o.position.add(fc);
+      w3Flames.push(o);
+    }
     if (o.isMesh && /^animal_crab_\d+$/.test(o.name)) crabMeshes.push(o);
   });
   for (const m of crabMeshes) {
@@ -4667,6 +4750,8 @@ function setupWorld3Props(s) {   // カニのピボット化と、炎・グロ�
     const offY = m.position.y - c.y;
     crabs.push({ pivot, home: { x: c.x, z: c.z - 600 }, tx: c.x, tz: c.z - 600, heading: Math.random() * 6.28, wait: Math.random() * 3, radius: 5, speed: 0.55, phase: Math.random() * 6.28, offY });
   }
+  buildFlowerField3(s);   // v5.75: お花畑 (飾り。減らない)
+  buildPetals3();          // v5.75: 花びらのパーティクルプール
 }
 function updateCrabs(dt, now) {   // カニの放浪 (ワールド2の動物と同じ方式。各クライアントが同じように放浪させる ambience)
   for (const a of crabs) {
@@ -4695,6 +4780,147 @@ function updateCrabs(dt, now) {   // カニの放浪 (ワールド2の動物と�
     p.y = groundH(p.x, p.z + 600) + a.offY + (a.wait <= 0 ? Math.abs(Math.sin(now * 0.012 + a.phase)) * 0.03 : 0);
   }
   for (const f of w3Flames) { const s = 1 + Math.sin(now * 0.02 + f.position.x * 3.1) * 0.15; f.scale.set(s, 1 + Math.sin(now * 0.017 + f.position.z * 2.3) * 0.2, s); }
+}
+// ---------------- v5.75: 楽園島のお花畑と花びら ----------------
+// 島の中央西寄りの草地 (local (-12,10)、半径9m) のお花畑。高原の花畑 (buildFlowers) と同じ方式で
+// 茎1個 + 色ごと6個のインスタンシング (計7ドローコール)。花は飾りなので歩いても減ることは絶対にない。
+// 花畑の中を歩く人 (自分・他の人どちらも) の足元から、色とりどりの花びらが舞い上がる。
+// 花びらは固定プール (最大120枚) の THREE.Points 1ドローコールで、使い回すだけの見た目 (サーバー変更なし)。
+const FLOWER_FIELD3 = { cx: -12, cz: 10, r: 9 };   // local 座標。花の散布と花びらの発生判定で共用する
+const FLOWER3_COLS = [0xf28bb4, 0xf7d038, 0xffffff, 0xb07fd4, 0xef5350, 0xff9430];   // ピンク・黄・白・紫・赤・オレンジ (高原と同じ6色)
+const FLOWER3_RGB = FLOWER3_COLS.map(c => [((c >> 16) & 255) / 255, ((c >> 8) & 255) / 255, (c & 255) / 255]);
+const FLOWER3_N = 700;
+let flowerField3 = null;   // { count, stems, blossoms } 構築後に一度だけセットし、その後はいっさい触らない (花は減らない)
+function buildFlowerField3(s) {   // setupWorld3Props から呼ばれる。s は島グループ (子は local 座標)
+  if (flowerField3) return;
+  let seed = 20261203;   // 決定的な乱数 (LCG)。誰の画面でも同じ花畑になる
+  const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+  const mats4 = [];
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+  while (mats4.length < FLOWER3_N) {
+    const a = rnd() * Math.PI * 2, rr = Math.sqrt(rnd()) * (FLOWER_FIELD3.r - 0.4);   // 円盤に一様散布 (縁から 0.4m 内側まで)
+    const lx = FLOWER_FIELD3.cx + Math.cos(a) * rr, lz = FLOWER_FIELD3.cz + Math.sin(a) * rr;
+    e.set((rnd() - 0.5) * 0.35, rnd() * Math.PI * 2, (rnd() - 0.5) * 0.35); q.setFromEuler(e);
+    v.set(lx, w3H(lx, lz), lz); sc.setScalar(0.75 + rnd() * 0.6);
+    mats4.push(m4.compose(v, q, sc).clone());
+  }
+  const stemGeo = new THREE.CylinderGeometry(0.014, 0.02, 0.30, 5);
+  stemGeo.translate(0, 0.15, 0);
+  const stems = new THREE.InstancedMesh(stemGeo, new THREE.MeshStandardMaterial({ color: 0x2e6b2a, roughness: 1 }), FLOWER3_N);
+  mats4.forEach((m, i) => stems.setMatrixAt(i, m));
+  stems.instanceMatrix.needsUpdate = true;
+  stems.frustumCulled = false;
+  s.add(stems);
+  const blosGeo = new THREE.SphereGeometry(0.095, 6, 5);
+  blosGeo.scale(1, 0.72, 1);
+  blosGeo.translate(0, 0.33, 0);
+  const blossoms = [];
+  FLOWER3_COLS.forEach((c, ci) => {
+    const list = mats4.filter((_, i) => i % FLOWER3_COLS.length === ci);
+    const im = new THREE.InstancedMesh(blosGeo, new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 }), list.length);
+    list.forEach((m, j) => im.setMatrixAt(j, m));
+    im.instanceMatrix.needsUpdate = true;
+    im.frustumCulled = false;
+    s.add(im);
+    blossoms.push(im);
+  });
+  flowerField3 = { count: FLOWER3_N, stems, blossoms };
+}
+// 花びら: 固定プールの THREE.Points。位置・色・透明度・大きさ・回転角を属性に持ち、毎フレーム配列を書き換えるだけ (割り当てなし)。
+const PETAL3_CAP = 120;
+let petal3 = null;   // { points, posA, colA, alpA, sizA, angA, pool, cursor, sources }
+function buildPetals3() {   // setupWorld3Props から呼ばれる (島が読み込まれた時だけ作る)
+  if (petal3) return;
+  const geo = new THREE.BufferGeometry();
+  const posA = new Float32Array(PETAL3_CAP * 3), colA = new Float32Array(PETAL3_CAP * 3), alpA = new Float32Array(PETAL3_CAP), sizA = new Float32Array(PETAL3_CAP), angA = new Float32Array(PETAL3_CAP);
+  for (let i = 0; i < PETAL3_CAP; i++) posA[i * 3 + 1] = -999;   // 最初は全部地下に隠しておく
+  geo.setAttribute('position', new THREE.BufferAttribute(posA, 3));
+  geo.setAttribute('aColor', new THREE.BufferAttribute(colA, 3));
+  geo.setAttribute('aAlpha', new THREE.BufferAttribute(alpA, 1));
+  geo.setAttribute('aSize', new THREE.BufferAttribute(sizA, 1));
+  geo.setAttribute('aAngle', new THREE.BufferAttribute(angA, 1));
+  const mat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false,
+    vertexShader: 'attribute vec3 aColor; attribute float aAlpha; attribute float aSize; attribute float aAngle;' +
+      'varying vec3 vC; varying float vA; varying float vR;' +
+      'void main(){ vC = aColor; vA = aAlpha; vR = aAngle;' +
+      ' vec4 mv = modelViewMatrix * vec4(position, 1.0);' +
+      ' gl_PointSize = aSize * (900.0 / -mv.z);' +
+      ' gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'varying vec3 vC; varying float vA; varying float vR;' +
+      'void main(){ vec2 p = gl_PointCoord * 2.0 - 1.0;' +
+      ' float c = cos(vR), s = sin(vR); p = mat2(c, -s, s, c) * p;' +
+      ' vec2 q = p * vec2(0.85, 1.45); float d = dot(q, q);' +
+      ' float a = smoothstep(1.0, 0.4, d) * vA;' +
+      ' if (a < 0.02) discard;' +
+      ' gl_FragColor = vec4(vC, a); }'
+  });
+  const points = new THREE.Points(geo, mat);
+  points.frustumCulled = false;
+  scene.add(points);
+  const pool = [];
+  for (let i = 0; i < PETAL3_CAP; i++) pool.push({ age: 9, life: 1.5, x0: 0, y0: -999, z0: 0, a0: 0, w: 0, r0: 0.1, rise: 1 });
+  petal3 = { points, posA, colA, alpA, sizA, angA, pool, cursor: 0, sources: new Map() };
+}
+function spawnPetal3(x, y, z) {   // (x,y,z) はワールド座標。プールを古いものから使い回す
+  const P = petal3, i = P.cursor; P.cursor = (P.cursor + 1) % PETAL3_CAP;
+  const p = P.pool[i];
+  p.age = 0; p.life = 1.2 + Math.random() * 0.6;
+  p.x0 = x; p.y0 = y; p.z0 = z;
+  p.a0 = Math.random() * Math.PI * 2;
+  p.w = (1.5 + Math.random() * 1.5) * (Math.random() < 0.5 ? -1 : 1);   // 渦の向きと速さ
+  p.r0 = 0.05 + Math.random() * 0.15;
+  p.rise = 0.8 + Math.random() * 0.6;   // 0.8〜1.4m 舞い上がる
+  const rgb = FLOWER3_RGB[(Math.random() * FLOWER3_RGB.length) | 0];
+  P.colA[i * 3] = rgb[0]; P.colA[i * 3 + 1] = rgb[1]; P.colA[i * 3 + 2] = rgb[2];
+  P.sizA[i] = 0.05 + Math.random() * 0.05;
+  P.points.geometry.attributes.aColor.needsUpdate = true;
+  P.points.geometry.attributes.aSize.needsUpdate = true;
+}
+function petal3SpawnAround(x, z, n) {   // プレイヤーの足元 (ワールド座標) の花の高さから n 枚舞い上げる
+  const gy = groundH(x, z);
+  for (let k = 0; k < n; k++) {
+    const a = Math.random() * Math.PI * 2, rr = Math.random() * 0.55;
+    spawnPetal3(x + Math.cos(a) * rr, gy + 0.18 + Math.random() * 0.3, z + Math.sin(a) * rr);
+  }
+}
+function inFlowerField3(x, z) {   // ワールド座標 → 島 local に直して FLOWER_FIELD3 で判定 (花の散布と共用)
+  const dx = x - FLOWER_FIELD3.cx, dz = (z - 600) - FLOWER_FIELD3.cz;
+  return dx * dx + dz * dz <= FLOWER_FIELD3.r * FLOWER_FIELD3.r;
+}
+function updatePetals3(dt) {   // renderLoop から (world3Loaded の時だけ)。自分と他の全プレイヤーの足元を見る (この端末で計算するのでサーバー変更なし)
+  if (!petal3) return;
+  const P = petal3;
+  const feed = (key, x, z, airborne) => {
+    let s = P.sources.get(key);
+    if (!s) { s = { px: x, pz: z, active: false, acc: 0 }; P.sources.set(key, s); }
+    const dist = Math.hypot(x - s.px, z - s.pz);
+    const active = !airborne && inFlowerField3(x, z);
+    if (dist > 5) { s.acc = 0; }   // ゲート移動などで跳んだフレームは「歩いた」と数えない
+    else if (active) {
+      if (!s.active) petal3SpawnAround(x, z, 10);   // 花畑に入った瞬間の一舞い
+      const speed = dt > 0 ? dist / dt : 0;
+      if (speed > 0.35) { s.acc += dt * 16; const n = Math.floor(s.acc); s.acc -= n; if (n > 0) petal3SpawnAround(x, z, n); }
+    }
+    s.px = x; s.pz = z; s.active = active;
+  };
+  feed('me', pos.x, pos.z, wingMode || flyBird >= 0 || !!ride || balloonRide);   // 空を飛んでいる時は足元の花は舞わない
+  for (const [id, r] of remotes) feed('r:' + id, r.cur.x, r.cur.z, (r.ry || 0) > 0.6);
+  for (let i = 0; i < PETAL3_CAP; i++) {   // 寿命と位置の更新 (固定プールと属性配列だけを書き換える)
+    const p = P.pool[i];
+    if (p.age >= p.life) { if (P.alpA[i] !== 0) { P.alpA[i] = 0; P.posA[i * 3 + 1] = -999; } continue; }
+    p.age += dt;
+    const t = Math.min(p.age / p.life, 1);
+    const ang = p.a0 + p.w * p.age, rad = p.r0 + 0.45 * t;
+    P.posA[i * 3] = p.x0 + Math.cos(ang) * rad;
+    P.posA[i * 3 + 1] = p.y0 + p.rise * (1 - (1 - t) * (1 - t));   // ふわっと上がって止まる
+    P.posA[i * 3 + 2] = p.z0 + Math.sin(ang) * rad;
+    P.alpA[i] = (t < 0.15 ? t / 0.15 : 1 - (t - 0.15) / 0.85) * 0.95;
+    P.angA[i] = ang;
+  }
+  P.points.geometry.attributes.position.needsUpdate = true;
+  P.points.geometry.attributes.aAlpha.needsUpdate = true;
+  P.points.geometry.attributes.aAngle.needsUpdate = true;
 }
 // 貝殻: 浜のどこか1か所にキラキラが出る。拾うとポイント (通常 +2pt / 星の貝 +10pt、サーバー側で日次上限)
 const SHELL_SPOTS = [[38, 18], [44, -6], [24, -38], [-4, -48], [-34, -32], [-46, 10], [-38, 26], [-16, 44], [14, 46], [46, 24]].map(([lx, lz]) => ({ x: lx, z: lz + 600 }));
