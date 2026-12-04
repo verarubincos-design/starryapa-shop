@@ -1,4 +1,5 @@
 // StarryApa みんなで歩けるお店 (Render用スタンドアロン版) v5.16
+// v5.41: 楽園でのんびりポイント kinds を追加: flower (花畑を歩く +1pt/20秒相当、日次上限10)、hammock (ハンモックで寝る +1pt、日次上限10)、swim (泳ぐ +1pt、日次上限10) を POINT_RULES と EARN_KINDS に追加。秒数の計測と送信間隔はクライアント側 (v5.79) の仕事で、サーバーは従来どおり日次キャップだけを数える。
 // v5.40: 楽園島 (ワールド3) 対応。(1) heartbeat の lie (ハンモックで寝ているか) を ry と同じ方式で中継し、/api/players で配る。(2) 貝拾いのポイント kinds を追加: shell (+2pt、日次上限10) と shell_rare (+10pt、日次上限2) を POINT_RULES と /api/points/earn の受付リスト (EARN_KINDS) に追加。楽園島への入場自体はポイント・解放を一切要求しない (クライアント側のゲートにもチェックはない)。
 // v5.39: 冒険の仕様変更3点。(1) 湧き水 /api/adv/drink を追加 (巨樹エリアの窪地の水を飲むと攻撃バフ +0.5、クールダウン180秒。お参り・世話と同じ buff に貯まり、ボス戦開始の consume で一緒に使われる)。(2) 制覇ボーナスを訂正: 初回制覇 +300pt (adv_clear)、リプレイ制覇 +100pt (adv_replay)。(3) 洞窟と迷宮は順不同に: /api/adv/replay-stage の「迷宮は洞窟の後」チェックを撤廃 (本編 /api/adv/touch は元々順番なし)。山頂ボス (本編・リプレイ) が両方の石を要求するのは従来どおり。
 // v5.38: リプレイ (ニューゲーム) の進行もサーバー保存に。adv_progress に rp_cave / rp_maze / rp_summit を追加し、リプレイ中の各ステージクリアは /api/adv/replay-stage (石) と /api/adv/replay-boss (山頂ボス) で即保存する (順番もサーバーで強制: 迷宮は洞窟の後、山頂は両方の後)。本編の cave/maze/summit/cleared/mode には一切触らない。/api/adv/replay-reset で保存済みリプレイを消して最初から。/api/adv/replay-clear は rp 3つが揃った時だけ +20pt を払い、支払いと同時に rp を空に戻す (二重払い防止: 揃っていない呼び出しは 400)。
@@ -192,6 +193,9 @@ const POINT_RULES = {
   milk:      { pts: 3,  cap: 5 },
   shell:     { pts: 2,  cap: 10 },   // v5.40: 楽園島の貝拾い
   shell_rare:{ pts: 10, cap: 2 },    // v5.40: 楽園島の星の貝
+  flower:    { pts: 1, cap: 10 },    // v5.41: 楽園島の花畑を歩く (クライアントが20秒に1回送る)
+  hammock:   { pts: 1, cap: 10 },    // v5.41: ハンモックで寝る (同30秒に1回)
+  swim:      { pts: 1, cap: 10 },    // v5.41: 泳ぐ (同20秒に1回。楽園の海/ラグーンと冒険の湖)
   adv_clear: { pts: 300, cap: 1 },   // v5.35: 冒険制覇ボーナス。呼ばれるのは cleared の false→true 遷移時だけなので一生に1回。cap は二重付与への保険。v5.39: 100→300 に訂正
   adv_replay: { pts: 100, cap: Infinity }   // v5.35: リプレイ制覇ボーナス。日次上限なし (リプレイ自体が解放者限定なのでインフレの心配なし)。v5.39: 20→100 に訂正
 };
@@ -566,7 +570,7 @@ async function apiBoardDelete(body, res) {
 }
 
 // v5.16: クライアント側だけの遊び (クレーン/メリーゴーラウンド/入浴) の加算受付
-const EARN_KINDS = ['crane', 'crane_big', 'carousel', 'bath', 'milk', 'shell', 'shell_rare'];   // v5.40: shell/shell_rare を追加
+const EARN_KINDS = ['crane', 'crane_big', 'carousel', 'bath', 'milk', 'shell', 'shell_rare', 'flower', 'hammock', 'swim'];   // v5.40: shell/shell_rare を追加。v5.41: のんびりポイント3種を追加
 async function apiPointsEarn(body, res) {
   const a = authOf(body);
   if (!a) return sendJson(res, 401, { authFailed: true });
