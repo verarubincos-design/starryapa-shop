@@ -1,4 +1,5 @@
 // StarryApa みんなで歩けるお店 (Render用スタンドアロン版) v5.16
+// v5.43: のんびりポイントに望遠鏡を追加: scope (展望デッキの望遠鏡を覗く +1pt、日次上限20) を POINT_RULES と EARN_KINDS に追加。秒数の計測と送信間隔 (10秒) はクライアント側 (v5.84) の仕事で、サーバーは従来どおり日次キャップだけを数える。
 // v5.42: のんびりポイントのレート調整 (ベラの希望「もっとこまめに」): flower / hammock / swim の日次上限を 10→20 に。送信間隔はクライアント v5.81 (花/泳ぎ 10秒、ハンモック 15秒)。
 // v5.41: 楽園でのんびりポイント kinds を追加: flower (花畑を歩く +1pt/20秒相当、日次上限10)、hammock (ハンモックで寝る +1pt、日次上限10)、swim (泳ぐ +1pt、日次上限10) を POINT_RULES と EARN_KINDS に追加。秒数の計測と送信間隔はクライアント側 (v5.79) の仕事で、サーバーは従来どおり日次キャップだけを数える。
 // v5.40: 楽園島 (ワールド3) 対応。(1) heartbeat の lie (ハンモックで寝ているか) を ry と同じ方式で中継し、/api/players で配る。(2) 貝拾いのポイント kinds を追加: shell (+2pt、日次上限10) と shell_rare (+10pt、日次上限2) を POINT_RULES と /api/points/earn の受付リスト (EARN_KINDS) に追加。楽園島への入場自体はポイント・解放を一切要求しない (クライアント側のゲートにもチェックはない)。
@@ -197,6 +198,7 @@ const POINT_RULES = {
   flower:    { pts: 1, cap: 20 },    // v5.41: 楽園島の花畑を歩く (クライアントが10秒に1回送る)。v5.42: 上限 10→20
   hammock:   { pts: 1, cap: 20 },    // v5.41: ハンモックで寝る (同15秒に1回)。v5.42: 上限 10→20
   swim:      { pts: 1, cap: 20 },    // v5.41: 泳ぐ (同10秒に1回。楽園の海/ラグーンと冒険の湖)。v5.42: 上限 10→20
+  scope:     { pts: 1, cap: 20 },    // v5.43: 展望デッキの望遠鏡を覗く (クライアントが10秒に1回送る)
   adv_clear: { pts: 300, cap: 1 },   // v5.35: 冒険制覇ボーナス。呼ばれるのは cleared の false→true 遷移時だけなので一生に1回。cap は二重付与への保険。v5.39: 100→300 に訂正
   adv_replay: { pts: 100, cap: Infinity }   // v5.35: リプレイ制覇ボーナス。日次上限なし (リプレイ自体が解放者限定なのでインフレの心配なし)。v5.39: 20→100 に訂正
 };
@@ -571,7 +573,7 @@ async function apiBoardDelete(body, res) {
 }
 
 // v5.16: クライアント側だけの遊び (クレーン/メリーゴーラウンド/入浴) の加算受付
-const EARN_KINDS = ['crane', 'crane_big', 'carousel', 'bath', 'milk', 'shell', 'shell_rare', 'flower', 'hammock', 'swim'];   // v5.40: shell/shell_rare を追加。v5.41: のんびりポイント3種を追加
+const EARN_KINDS = ['crane', 'crane_big', 'carousel', 'bath', 'milk', 'shell', 'shell_rare', 'flower', 'hammock', 'swim', 'scope'];   // v5.40: shell/shell_rare を追加。v5.41: のんびりポイント3種を追加。v5.43: scope を追加
 async function apiPointsEarn(body, res) {
   const a = authOf(body);
   if (!a) return sendJson(res, 401, { authFailed: true });
