@@ -1,4 +1,6 @@
 // StarryApa みんなで歩けるお店 (Render用スタンドアロン版) v5.16
+// v5.48: 楽園の空の緑オーブの報酬 orb (+2pt、日次上限10) を POINT_RULES と EARN_KINDS に追加。オーブの位置・ポップ・再出現はクライアント側だけ (v5.92) で、サーバーは従来どおり日次キャップだけを数える。
+// v5.47: 楽園島のカニなでなでの報酬 crab (+1pt、日次上限20) を POINT_RULES と EARN_KINDS に追加。カニの放浪・大喜び・休憩の状態はクライアント側だけ (v5.91) で、サーバーは従来どおり日次キャップだけを数える。
 // v5.46: 楽園島の山頂滑り台 (ループ付き) の完走報酬 slide (+3pt、日次上限10) を POINT_RULES と EARN_KINDS に追加。滑走の状態はクライアント側だけ (v5.89) で、サーバーは従来どおり日次キャップだけを数える。
 // v5.45: 楽園島の売店ジュースの継続ポイント juice (+1pt、日次上限40) を POINT_RULES と EARN_KINDS に追加。飲むと5分間、クライアント (v5.88) が15秒ごとに送ってくる。バフの残り時間はクライアント側だけ (メモリ) で、サーバーは従来どおり日次キャップだけを数える (上限40 = 満タンのバフ2回分)。
 // v5.44: 楽園島のパターゴルフのカップイン報酬 golf (+3pt、日次上限10) を POINT_RULES と EARN_KINDS に追加。グリーンやボールの状態はクライアント側だけ (v5.85) で、サーバーは従来どおり日次キャップだけを数える。
@@ -205,6 +207,8 @@ const POINT_RULES = {
   golf:      { pts: 3,  cap: 10 },   // v5.44: 楽園島のパターゴルフのカップイン (クライアント v5.85 が申告)
   juice:     { pts: 1,  cap: 40 },   // v5.45: 楽園島の売店ジュース (飲むと5分間、クライアント v5.88 が15秒ごとに申告)
   slide:     { pts: 3,  cap: 10 },   // v5.46: 楽園島の山頂滑り台 (ループ付き) の完走 (クライアント v5.89 が申告)
+  crab:      { pts: 1,  cap: 20 },   // v5.47: 楽園島のカニなでなで (クライアント v5.91 が申告)
+  orb:       { pts: 2,  cap: 10 },   // v5.48: 楽園の空の緑オーブ (クライアント v5.92 が申告)
   adv_clear: { pts: 300, cap: 1 },   // v5.35: 冒険制覇ボーナス。呼ばれるのは cleared の false→true 遷移時だけなので一生に1回。cap は二重付与への保険。v5.39: 100→300 に訂正
   adv_replay: { pts: 100, cap: Infinity }   // v5.35: リプレイ制覇ボーナス。日次上限なし (リプレイ自体が解放者限定なのでインフレの心配なし)。v5.39: 20→100 に訂正
 };
@@ -579,7 +583,7 @@ async function apiBoardDelete(body, res) {
 }
 
 // v5.16: クライアント側だけの遊び (クレーン/メリーゴーラウンド/入浴) の加算受付
-const EARN_KINDS = ['crane', 'crane_big', 'carousel', 'bath', 'milk', 'shell', 'shell_rare', 'flower', 'hammock', 'swim', 'scope', 'golf', 'juice', 'slide'];   // v5.40: shell/shell_rare を追加。v5.41: のんびりポイント3種を追加。v5.43: scope を追加。v5.44: golf を追加。v5.45: juice を追加。v5.46: slide を追加
+const EARN_KINDS = ['crane', 'crane_big', 'carousel', 'bath', 'milk', 'shell', 'shell_rare', 'flower', 'hammock', 'swim', 'scope', 'golf', 'juice', 'slide', 'crab', 'orb'];   // v5.40: shell/shell_rare を追加。v5.41: のんびりポイント3種を追加。v5.43: scope を追加。v5.44: golf を追加。v5.45: juice を追加。v5.46: slide を追加。v5.47: crab を追加。v5.48: orb を追加
 async function apiPointsEarn(body, res) {
   const a = authOf(body);
   if (!a) return sendJson(res, 401, { authFailed: true });
