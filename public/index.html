@@ -176,7 +176,7 @@
 <div id="authScreen" class="screen">
   <div class="card">
     <h1>StarryApa</h1>
-    <div class="sub">みんなで歩ける小さなお店（v5.94）</div>
+    <div class="sub">みんなで歩ける小さなお店（v5.95）</div>
     <div class="tabs">
       <button id="tabLogin" class="active">ログイン</button>
       <button id="tabRegister">新規登録</button>
@@ -4893,6 +4893,13 @@ async function loadWorld3() {
 // 放浪のたびに地中へ沈んでいた。→ ワールド2 (setupWorld2Props) と同じく、測る前に
 // s.updateMatrixWorld(true) でワールド行列を確定させ、offY は「ホームの地形から
 // 中心までの高さ」(= c.y - groundH(ホームのワールド座標)) にする。
+// v5.95: それでもカニが反応しなかった真因 (ベラの再報告を受けて実 three@0.160.0 +
+// 実 GLB で再現して特定)。カニの glTF メッシュはプリミティブが3つ (マテリアル3種)
+// あるため、GLTFLoader は animal_crab_N ノードを Mesh ではなく Group として読み込み、
+// 中の Mesh は Sphere244 等の別名になる。そのため収集条件の o.isMesh が常に外れ、
+// カニは1匹も登録されていなかった (上の v5.93 の座標修正は正しいが、収集段階で
+// 全滅していたので効いていなかった)。→ 名前だけで拾い、Group ごと pivot に attach
+// する (Box3.setFromObject / attach は Group でもそのまま動く)。
 function setupWorld3Props(s) {   // カニのピボット化と、炎・グローの収集 (loadWorld3 から呼ばれる)
   s.updateMatrixWorld(true);   // v5.93: Box3 で測る前にワールド行列を確定させる (ワールド2と同じ)
   const crabMeshes = [];
@@ -4910,7 +4917,7 @@ function setupWorld3Props(s) {   // カニのピボット化と、炎・グロ�
       o.position.add(fc);
       w3Flames.push(o);
     }
-    if (o.isMesh && /^animal_crab_\d+$/.test(o.name)) crabMeshes.push(o);
+    if (/^animal_crab_\d+$/.test(o.name)) crabMeshes.push(o);   // v5.95: isMesh では絞らない (理由は上のコメント)
   });
   for (const m of crabMeshes) {
     const c = new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3());
