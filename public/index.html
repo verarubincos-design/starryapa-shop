@@ -165,7 +165,7 @@
 <div id="authScreen" class="screen">
   <div class="card">
     <h1>StarryApa</h1>
-    <div class="sub">みんなで歩ける小さなお店（v5.80）</div>
+    <div class="sub">みんなで歩ける小さなお店（v5.81）</div>
     <div class="tabs">
       <button id="tabLogin" class="active">ログイン</button>
       <button id="tabRegister">新規登録</button>
@@ -527,7 +527,7 @@ async function earnPoints(kind) {
 // 秒数のバンクはこの端末のメモリだけ (リロードで消える)。上限はサーバー側の日次キャップで、
 // added=0 が返ったら (上限) その種類はこのセッション中もう送らない (表示もしない)。
 // 失敗したらバンクを戻して次の tick で再送する。トーストと残高更新は貝拾いと同じ applyPoints 経路。
-const LEISURE_NEED = { flower: 20, hammock: 30, swim: 20 };   // +1pt までに必要な秒数
+const LEISURE_NEED = { flower: 10, hammock: 15, swim: 10 };   // +1pt までに必要な秒数。v5.81: ベラの希望でもっとこまめに (花/泳ぎ 20→10秒、ハンモック 30→15秒)
 const leisureBank = { flower: 0, hammock: 0, swim: 0 };
 const leisureCapped = { flower: false, hammock: false, swim: false };
 const leisureBusy = { flower: false, hammock: false, swim: false };
