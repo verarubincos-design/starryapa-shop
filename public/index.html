@@ -176,7 +176,7 @@
 <div id="authScreen" class="screen">
   <div class="card">
     <h1>StarryApa</h1>
-    <div class="sub">みんなで歩ける小さなお店（v5.92）</div>
+    <div class="sub">みんなで歩ける小さなお店（v5.94）</div>
     <div class="tabs">
       <button id="tabLogin" class="active">ログイン</button>
       <button id="tabRegister">新規登録</button>
@@ -4884,7 +4884,17 @@ async function loadWorld3() {
     if (!shellState) spawnShell(performance.now());
   } catch (e) { console.warn('world3 load failed', e); }
 }
+// v5.93: カニが反応しないバグの修正 (ベラの実地報告「カニは反応してくれないな」)。
+// カニのメッシュは頂点が島 local 位置で焼き込まれていて (GLB の node に translation は無い)、
+// Box3.setFromObject は親の matrixWorld が古いままだと中心を local のまま測ってしまう。
+// 読み込み直後の島グループは matrixWorld が未更新 (単位行列) のため、最初に測ったカニの
+// 中心 z が 620 でなく 20 になり、-600 すると pivot/home が z≈-580 に飛んで
+// nearestCrabToPet が永遠に一致しなかった。offY も焼き込みジオメトリでは負の値になり、
+// 放浪のたびに地中へ沈んでいた。→ ワールド2 (setupWorld2Props) と同じく、測る前に
+// s.updateMatrixWorld(true) でワールド行列を確定させ、offY は「ホームの地形から
+// 中心までの高さ」(= c.y - groundH(ホームのワールド座標)) にする。
 function setupWorld3Props(s) {   // カニのピボット化と、炎・グローの収集 (loadWorld3 から呼ばれる)
+  s.updateMatrixWorld(true);   // v5.93: Box3 で測る前にワールド行列を確定させる (ワールド2と同じ)
   const crabMeshes = [];
   s.traverse(o => {
     if (o.isMesh && o.name === 'gate3_glow') { o.material = o.material.clone(); parGateMats.push(o.material); }
@@ -4908,7 +4918,7 @@ function setupWorld3Props(s) {   // カニのピボット化と、炎・グロ�
     pivot.position.set(c.x, c.y, c.z - 600);
     s.add(pivot);
     pivot.attach(m);
-    const offY = m.position.y - c.y;
+    const offY = c.y - groundH(c.x, c.z);   // v5.93: ホームの地形から中心までの高さ (放浪しても地形に乗り続ける)
     crabs.push({ pivot, home: { x: c.x, z: c.z - 600 }, tx: c.x, tz: c.z - 600, heading: Math.random() * 6.28, wait: Math.random() * 3, radius: 5, speed: 0.55, phase: Math.random() * 6.28, offY, joyT: null, restUntil: 0, heart: null, heartY: 0 });   // v5.91: joyT=大喜びの経過秒 (null=なし) / restUntil=休憩の期限 (performance.now) / heart=なでた時のハート (初回のなでなでで用意する)
   }
   buildFlowerField3(s);   // v5.75: お花畑 (飾り。減らない)
@@ -5713,13 +5723,19 @@ $('golfResetBtn').onclick = () => { if (!golfCharging) golfReset(); };
 // (local (-41.5, 35.5)、深さ 0.44m の泳げる浅瀬) へ水しぶきで着水する。花畑 (中心 (-12,10) r9)
 // との間隔はシュート幅 (経路 ±1m) を見ても最狭 10.6m (v5.89 は 1.8m)、ハンモックの布・幹との
 // 間隔は最狭 1.7m を確保した (diag/slide590.mjs で実測)。
+// v5.94: ベラの実地報告2件に対応。(1) 最後の直線がパラソル+デッキチェアのセット (local
+// (-36, 28)) を横切って椅子がシュートに被っていた (v5.89/v5.90 の間隔チェックにパラソルが
+// 入っていなかった)。ランアウト以降を西へ大きく振ってセットの西側を回り込み、西の空いた浜を
+// 下って local (-43.6, 35.2) (深さ 1.01m の浅瀬) へ着水するよう変更。パラソル3セット全部との
+// 間隔を部品単位で測り直し、最狭は (-36, 28) でシュート幅を見ても 2.09m (diag/slide594.mjs
+// で実測)。(2) ループ中央のマスト (支柱) はベラの希望「なくして」で撤去 (輪は支えなし)。
 // 着地は砂浜ではなく着水を選んだ: 終端の状態は「滑走フラグを全部下ろす」だけで、泳ぎ/水遊びは
 // 位置だけで決まる既存の仕組み (v5.76) がそのまま引き継ぐので、後始末が一番きれいなため。
-// 全長 62.0m、滑走は約 10.3 秒 (ループ入口が最速 10.6m/s、終端はゆるやかに停止)。
+// 全長 63.9m、滑走は約 10.6 秒 (ループ入口が最速 10.6m/s、終端はゆるやかに停止)。
 // 経路は「平面の組み合わせ」で設計してある (滑降=丘の西斜面に沿う弧 / ループ= x=-34.0 の縦平面 /
-// ターン=水平 / 浜=1つの縦平面)。フレームの up はループ内は平行移動 (parallel transport) が正確で、
+// ターン以降=西の浜に沿う弧)。フレームの up はループ内は平行移動 (parallel transport) が正確で、
 // それ以外はワールド up の接線への射影がロール 0 になる。両者はループ前後で一致するので、入口/出口の
-// 1.5m でブレンドする (diag/slide590.mjs で実測: ループ頂点で up・世界の上 = -0.996、
+// 1.5m でブレンドする (diag/slide594.mjs で実測: ループ頂点で up・世界の上 = -0.996、
 // ループ外のロールは全区間 0.00 度)。
 // シュートは three.js の部品 (リボン+支柱+入口アーチ) で組み、当たり判定は付けない (ベンチと同じ
 // すり抜け装飾)。他の人には位置と ry (高さ) が従来の中継で伝わり、ループで逆さまになる回転
@@ -5743,12 +5759,12 @@ function slideControlPoints() {   // 制御点 (local)。y は地形 +0.15 (シ�
   }
   pts.push(E.clone());                          // ループ出口 (= 入口と同じ点)
   pts.push(T(-34.2, 19.5));                     // ランアウト (ループが終わるまで平面を保つ)
-  pts.push(T(-34.6, 22.5));                     // 水平ターン (高さ一定)
-  pts.push(T(-35.6, 26.0));
-  pts.push(T(-37.2, 29.8));                     // 浜の下り (平面図で一直線)
-  pts.push(T(-39.7, 33.5));                     // 汀の棚 (地形の張り出しに沿わせる)
-  pts.push(T(-40.8, 34.8));
-  pts.push(T(-41.5, 35.5));                     // 終端 (海の中)
+  pts.push(T(-35.8, 23.0));                     // v5.94: ターンは西へ大きく振る (パラソル (-36, 28) のセットを西側から回り込む)
+  pts.push(T(-40.0, 24.6));
+  pts.push(T(-42.0, 29.5));                     // 浜の下り (西の空いた浜を南へ)
+  pts.push(T(-42.7, 31.3));                     // 汀の棚 (地形の張り出しに沿わせる)
+  pts.push(T(-43.3, 33.2));
+  pts.push(T(-43.6, 35.2));                     // 終端 (海の中)
   return pts;
 }
 function buildSlidePath() {   // centripetal Catmull-Rom で密にサンプリングし、弧長表とフレーム (接線/up) を作る
@@ -5903,7 +5919,7 @@ function buildSlide3(s) {   // loadWorld3 から呼ばれる。s は島グルー
   geo.setIndex(idx);
   geo.computeVertexNormals();
   s.add(new THREE.Mesh(geo, chuteMat));
-  // 支柱: 地面から 0.5m 以上浮いている所に約 5m 間隔 (ループ区間は中央のマスト1本だけ)
+  // 支柱: 地面から 0.5m 以上浮いている所に約 5m 間隔 (ループ区間には支柱なし。v5.94 でマスト撤去)
   const post = (x, z, top) => {
     const g = w3H(x, z), h = top - (g - 0.05);
     if (h <= 0.1) return;
@@ -5916,8 +5932,7 @@ function buildSlide3(s) {   // loadWorld3 から呼ばれる。s は島グルー
     if (sm > P.loopIn - 1 && sm < P.loopOut + 1) continue;
     if (P.pts[i].y - w3H(P.pts[i].x, P.pts[i].z) > 0.5) post(P.pts[i].x, P.pts[i].z, P.pts[i].y - 0.10);
   }
-  const E = slideControlPoints()[8];   // ループのマスト (輪の中心を下から支える)
-  post(E.x, E.z, E.y + SLIDE_LOOP_R);
+  // v5.94: ループ中央のマスト (支柱) はベラの希望「なくして」で撤去した。輪は支えなしで立つ。
   // 入口アーチ: 両脇の柱+横棒+黄色い看板 (文字なし)
   const bar = (a, b, r, mat) => {
     const d = new THREE.Vector3().subVectors(b, a), len = d.length();
