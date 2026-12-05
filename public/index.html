@@ -182,7 +182,7 @@
 <div id="authScreen" class="screen">
   <div class="card">
     <h1>StarryApa</h1>
-    <div class="sub">みんなで歩ける小さなお店（v5.97）</div>
+    <div class="sub">みんなで歩ける小さなお店（v5.98）</div>
     <div class="tabs">
       <button id="tabLogin" class="active">ログイン</button>
       <button id="tabRegister">新規登録</button>
@@ -4711,7 +4711,7 @@ $('wingBtn').onclick = () => {
 // v5.73: 町側ゲートを公園の西から町の南端へ移設 (島は町の南 z+600 にあるので、冒険ゲートが東を向くのと同じ向きの理屈)。開閉と店主の扱いは不変。
 // v5.74: トーチの炎が高速で往復するバグ修正。GLB の torch_flame は頂点がワールド位置で焼き込まれ原点が遠いため、ゆらめきの scale で炎の位置まで大きく振れていた。setupWorld3Props でジオメトリを自分の中心へ寄せ直す。
 // v5.75: 楽園島にお花畑 (local (-12,10) 半径9m)。中を歩くと足元から色とりどりの花びらが舞い上がる。花はインスタンシングの飾りで、歩いても減ることはない。花びらは固定プール120枚の見た目だけ (GLB・サーバー変更なし)。
-const PARADISE_OPEN = false;
+const PARADISE_OPEN = true;   // v5.98: 楽園ゲートを全員に開放 (ベラの指示 2026-12-05)
 const GATE_PAR_TOWN = { x: -22.3, z: 37.8 };   // 町側ゲート (町の南端。商店街の服屋とゲーセンの間の道の突き当りの芝生)
 const GATE_PAR_ISLE = { x: 0, z: 556 };        // 島側ゲート (北の浜 local (0,-44))
 const PAR_ARRIVE = { x: 0, z: 560 };           // 島の到着点 (local (0,-40)、ゲートのすぐ内側)
