@@ -182,7 +182,7 @@
 <div id="authScreen" class="screen">
   <div class="card">
     <h1>StarryApa</h1>
-    <div class="sub">みんなで歩ける小さなお店（v5.98）</div>
+    <div class="sub">みんなで歩ける小さなお店（v5.99）</div>
     <div class="tabs">
       <button id="tabLogin" class="active">ログイン</button>
       <button id="tabRegister">新規登録</button>
@@ -845,9 +845,9 @@ let meteors = [];      // v4.8: 流れ星 (クライアントごとにランダ�
 let nextMeteorAt = 0;  // 次の流れ星が出る時刻 (performance.now 基準)
 let meteorTex = null;  // 流れ星の頭の光のテクスチャ (初回に生成)
 const COLOR_HEX = { red: 0xc23b47, blue: 0x4070cc, green: 0x4da653, yellow: 0xe6bf3f };
-const RECOLOR_MAT = { vera: 'violet', girl: 'violet', boy: 'shirt', pokute: '__none__', hani: '__none__' };
-const DOLL_URL = { vera: 'assets/vera_doll.glb', girl: 'assets/girl_guest.glb', boy: 'assets/boy_doll.glb', pokute: 'assets/pokute_doll.glb', hani: 'assets/hani_doll.glb' };
-const DOLL_SCALE = { pokute: 0.88, hani: 0.92 };   // v5.29: ポクテ人形はちょっと小柄。v5.39: ハニ人形も少し小さめ
+const RECOLOR_MAT = { vera: 'violet', girl: 'violet', boy: 'shirt', pokute: '__none__', hani: '__none__', pochi: '__none__' };
+const DOLL_URL = { vera: 'assets/vera_doll.glb', girl: 'assets/girl_guest.glb', boy: 'assets/boy_doll.glb', pokute: 'assets/pokute_doll.glb', hani: 'assets/hani_doll.glb', pochi: 'assets/pochi_doll.glb' };   // v5.99: ポチ人形 (柴犬のせ兜のララフェル) を追加
+const DOLL_SCALE = { pokute: 0.88, hani: 0.92, pochi: 0.92 };   // v5.29: ポクテ人形はちょっと小柄。v5.39: ハニ人形も少し小さめ。v5.99: ポチ人形も少し小さめ
 
 function showError(msg) {
   let box = $('errBox');
@@ -988,7 +988,7 @@ async function initRoom() {
   const jobs = [
     ['room', 'assets/starryapa_room.glb?v=526'],
     ['gate', 'assets/gate.glb'],   // v5.42: 町側の冒険ゲート (小さいので最初から読む)
-    ['vera', DOLL_URL.vera], ['girl', DOLL_URL.girl], ['boy', DOLL_URL.boy], ['pokute', DOLL_URL.pokute], ['hani', DOLL_URL.hani]
+    ['vera', DOLL_URL.vera], ['girl', DOLL_URL.girl], ['boy', DOLL_URL.boy], ['pokute', DOLL_URL.pokute], ['hani', DOLL_URL.hani], ['pochi', DOLL_URL.pochi]
   ];
   let done = 0;
   for (const [key, url] of jobs) {
@@ -1151,7 +1151,8 @@ const ARM_SPEC = {
   girl: { parts: ['sleeve1', 'arm1', 'hand1'], pivot: [0.25, 1.11, 0.0] },
   boy: { parts: ['sleeve1', 'arm1', 'hand1'], pivot: [0.25, 1.11, 0.0] },
   pokute: { parts: ['sleeve1', 'arm1', 'hand1'], pivot: [0.22, 0.98, 0.0] },
-  hani: { parts: ['sleeve1', 'arm1', 'hand1'], pivot: [0.28, 0.90, 0.0] }   // v5.39: ハニ (黒トンベリ)。支点はモデル実測 (袖の付け根)
+  hani: { parts: ['sleeve1', 'arm1', 'hand1'], pivot: [0.28, 0.90, 0.0] },   // v5.39: ハニ (黒トンベリ)。支点はモデル実測 (袖の付け根)
+  pochi: { parts: ['sleeve1', 'arm1', 'hand1'], pivot: [0.23, 1.02, 0.0] }   // v5.99: ポチ (柴犬のせ兜のララフェル)。支点はモデル実測 (袖の付け根)
 };
 function findArmParts(inner, type) {
   const spec = ARM_SPEC[type] || ARM_SPEC.vera;
@@ -1171,7 +1172,8 @@ const WING_SPEC = {
   girl: [0.09, 0.47, -0.14],   // 頭の下端0.50 / 肩0.46 / 背は髪の裏面 -0.16
   boy: [0.09, 0.46, -0.10],    // 頭の下端0.50 / 肩0.46 / 背の表面 -0.11
   pokute: [0.07, 0.40, -0.08], // 頭の下端0.41 / 肩0.38 / 背の表面 -0.09
-  hani: [0.10, 0.52, -0.27]    // 頭の下端0.48 / 肩0.50 / フードの背面 -0.29
+  hani: [0.10, 0.52, -0.27],    // 頭の下端0.48 / 肩0.50 / フードの背面 -0.29
+  pochi: [0.08, 0.32, -0.06]   // v5.99: ポチ。頭の下端0.35 / 肩0.32 / 背の表面 -0.08 (いずれもモデル実測)
 };
 // 左腕用 (よろこぶで両手を上げる)。ノード名は右の "…1" に対して "…-1"、支点は x 反転
 function findArmPartsL(inner, type) {
