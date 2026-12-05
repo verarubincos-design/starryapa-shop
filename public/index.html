@@ -182,7 +182,7 @@
 <div id="authScreen" class="screen">
   <div class="card">
     <h1>StarryApa</h1>
-    <div class="sub">みんなで歩ける小さなお店（v5.96）</div>
+    <div class="sub">みんなで歩ける小さなお店（v5.97）</div>
     <div class="tabs">
       <button id="tabLogin" class="active">ログイン</button>
       <button id="tabRegister">新規登録</button>
@@ -5902,25 +5902,32 @@ function updateGolf(dt, now) {   // renderLoop から (world3Loaded の時だけ
 $('golfResetBtn').onclick = () => { if (!golfCharging) golfReset(); };
 
 // ---------------- v5.96: 楽園島のバスケットシュート ----------------
+// v5.97: ベラの実地報告「ボールとゴールの間に木があるよ」— ハンモックB西側のヤシ
+// (島 local (24.1,-6.0)) がシュートライン (local x=24) の真上に立っていたため、
+// コート一式 (ゴール/スポーン/パネル範囲) を西へ 4m ずらして local x=20 へ移設。
+// ヤシの幹 (傾き込みの全長) との水平間隔は最狭 4.1m、ゴルフグリーンまで最狭 3.5m
+// (スポーン→グリーン北端)、北東オーブ (22,-18) まで最狭 10.0m (リングから)
+// (diag/basket597.mjs で実測)。ゴールとスポーンの相対配置 (水平 6.2m・高さ) は
+// 不変なので、物理とゴール域は v5.96 と同一。
 // ベラの希望: 「パターゴルフのあたりにバスケットシュートを作る」。ゴルフグリーンの
-// 北 (島 local (24,-8)) にポール+ボード+リングを立て、スポーン (local (24,-2)) の
+// 北 (島 local (20,-8)) にポール+ボード+リングを立て、スポーン (local (20,-2)) の
 // ボールをゴルフと同じ長押しチャージで打つ。放物線を描いてリングを上から下へ
 // 通ればゴール。お祝いは貝/ゴルフと同じ shellBurst + shellChime、ポイントは
 // /api/points/earn 'basket' (+3pt、日次上限10、サーバー v5.49)。上限の日も
 // お祝いはする (トーストに点数だけ付かない。ゴルフと同じ無言方式)。
-// 物理は数値検証済み (diag/basket596.mjs): 打ち上げ角 52°固定、初速は
+// 物理は数値検証済み (diag/basket597.mjs): 打ち上げ角 52°固定、初速は
 // パワーで 7.2〜10.2 m/s、重力 9.8。スポーン (リングまで水平 6.2m) からの
 // ゴール域はパワー 57.5〜81% (前半はきれいな弧、後半はボードに当てる
 // バンクシュート)、2m 近づくと 26〜48.5%。フルパワーは全部越えて入らない。
 // ポール/ボードに当たり判定 (プレイヤー用) は付けない (ゴルフの旗と同じ飾り)。
 // ボールだけがボード面とポールで跳ね返る。
-const BASKET_RING = { x: 24, z: 591.8 };          // リング中心 (ワールド座標)。島 local では (24, -8.2)
+const BASKET_RING = { x: 20, z: 591.8 };          // リング中心 (ワールド座標)。島 local では (20, -8.2)
 const BASKET_RING_Y = 2.6;                        // リングの高さ (ゴール下の地面 w3H(24,-8.2)=0.6 + 2.0)
 const BASKET_RING_R = 0.23;                       // リングの見た目の半径
-const BASKET_BOARD = { x: 24, frontZ: 591.5, cy: 2.92, hw: 0.575, hh: 0.4 };   // ボード (ワールド座標: 前面 z / 中心 y / 半幅・半高)
-const BASKET_POLE = { x: 24, z: 591.25, topY: 3.05, r: 0.055 };               // ポール (ワールド座標)。てっぺんはボード裏のアームの高さまで (ボードを越えた弾がポールに当たって入るのを防ぐ)
-const BASKET_SPAWN = { x: 24, z: 598 };           // ボールのスポーン (ワールド座標)。島 local では (24, -2)
-const BASKET_COURT = { cx: 24, cz: 595, hx: 5.5, hz: 7.5 };   // コート範囲 (ワールド座標)。パネルを出す判定に使う
+const BASKET_BOARD = { x: 20, frontZ: 591.5, cy: 2.92, hw: 0.575, hh: 0.4 };   // ボード (ワールド座標: 前面 z / 中心 y / 半幅・半高)
+const BASKET_POLE = { x: 20, z: 591.25, topY: 3.05, r: 0.055 };               // ポール (ワールド座標)。てっぺんはボード裏のアームの高さまで (ボードを越えた弾がポールに当たって入るのを防ぐ)
+const BASKET_SPAWN = { x: 20, z: 598 };           // ボールのスポーン (ワールド座標)。島 local では (20, -2)
+const BASKET_COURT = { cx: 20, cz: 595, hx: 5.5, hz: 7.5 };   // コート範囲 (ワールド座標)。パネルを出す判定に使う
 const BASKET_BALL_R = 0.12;
 const BASKET_ANG = 52 * Math.PI / 180;            // 打ち上げ角 (固定)
 const BASKET_VMIN = 7.2, BASKET_VMAX = 10.2;      // 初速: パワー 0→VMIN、1→VMAX (m/s)
@@ -5937,30 +5944,30 @@ let basketBusy = false;       // ゴール処理中 (ボールの自動復帰待
 function basketBallGroundY(x, z) { return groundH(x, z) + BASKET_BALL_R; }
 function buildBasket3(s) {   // loadWorld3 から呼ばれる。s は島グループ (小物は local 座標で置く)
   if (basketProp) return;
-  const gy = w3H(24, -8.2);   // ゴール下の地面 (0.6 の平地)
+  const gy = w3H(20, -8.2);   // ゴール下の地面 (0.6 の平地)
   const g = new THREE.Group();
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x8b95a1, roughness: 0.45, metalness: 0.55 });
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 2.45, 10), poleMat);
-  pole.position.set(24, gy + 1.225, -8.75); g.add(pole);   // てっぺん (gy+2.45=3.05) はアームの高さまで。ボードより上に突き出さない
+  pole.position.set(20, gy + 1.225, -8.75); g.add(pole);   // てっぺん (gy+2.45=3.05) はアームの高さまで。ボードより上に突き出さない
   const base = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.1, 12), poleMat);
-  base.position.set(24, gy + 0.05, -8.75); g.add(base);
+  base.position.set(20, gy + 0.05, -8.75); g.add(base);
   const arm = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.3), poleMat);
-  arm.position.set(24, 3.08, -8.63); g.add(arm);
+  arm.position.set(20, 3.08, -8.63); g.add(arm);
   const board = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.8, 0.06),
     new THREE.MeshStandardMaterial({ color: 0xf4f6f8, roughness: 0.35 }));
-  board.position.set(24, BASKET_BOARD.cy, -8.53); g.add(board);   // 前面は local z = -8.50 (ワールド 591.5)
+  board.position.set(20, BASKET_BOARD.cy, -8.53); g.add(board);   // 前面は local z = -8.50 (ワールド 591.5)
   const sq = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.4, 0.012),
     new THREE.MeshStandardMaterial({ color: 0xe86a1e, roughness: 0.5 }));
-  sq.position.set(24, 2.86, -8.494); g.add(sq);
+  sq.position.set(20, 2.86, -8.494); g.add(sq);
   const mount = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.05, 0.28), poleMat);
-  mount.position.set(24, BASKET_RING_Y - 0.025, -8.35); g.add(mount);
+  mount.position.set(20, BASKET_RING_Y - 0.025, -8.35); g.add(mount);
   const ring = new THREE.Mesh(new THREE.TorusGeometry(BASKET_RING_R, 0.018, 10, 24),
     new THREE.MeshStandardMaterial({ color: 0xd8491f, roughness: 0.4, metalness: 0.3 }));
   ring.rotation.x = Math.PI / 2;
-  ring.position.set(24, BASKET_RING_Y, -8.2); g.add(ring);
+  ring.position.set(20, BASKET_RING_Y, -8.2); g.add(ring);
   const net = new THREE.Mesh(new THREE.CylinderGeometry(0.225, 0.15, 0.3, 10, 3, true),
     new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true, transparent: true, opacity: 0.65 }));
-  net.position.set(24, BASKET_RING_Y - 0.16, -8.2); g.add(net);
+  net.position.set(20, BASKET_RING_Y - 0.16, -8.2); g.add(net);
   s.add(g);
   basketProp = g;
   basketMesh = new THREE.Mesh(new THREE.SphereGeometry(BASKET_BALL_R, 16, 12),
