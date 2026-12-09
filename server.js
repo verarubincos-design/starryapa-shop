@@ -1,4 +1,6 @@
 // StarryApa みんなで歩けるお店 (Render用スタンドアロン版) v5.16
+// v5.52: レイドボスを大幅強化 (Vera指示「ポクテさんが勝っちゃうからボスはとても強くして」)。調整定数のみ変更: 最大HP 30000→110000、前進速度 0.55→0.80 m/s、被ダメ中の低速倍率 0.45→0.35、押し戻し 0.0035→0.0014 m/点、ボス攻撃間隔 4000→3000ms。ソロ (ポクテ連打プロファイルでも) はゲート到達で必ず敗北し、バフ×2の4人パーティで約9〜10分、3人ではほぼ不可能な想定 (検証は diag/raidsim601.mjs)。クライアント変更なし (v6.00 のまま)。
+// v5.51: レイドボス (ワールド4: 街の西・山の向こうの谷) を追加。全員で共有する1体の最強ボス (HP・前進位置・復活時刻・お姫様の居場所をサーバーが持ち、raid_state テーブルに保存して再デプロイでも戻らない)。攻撃は POST /api/raid/attack {kind: punch|beam|missile} で、サーバーが heartbeat の位置で射程・クールダウン・残弾を検証してからダメージを適用する。撃破するとエリア内にいる全員へ raid ポイント (+100pt、日次上限1) を配り、お姫様は街へ (ボス復活=撃破から3時間で檻へ戻る)。プレイヤーごとの体力 (ハート=5+魚の体力バフ) とミサイル残弾はメモリ内 (raidRuns) で、エリアを出たらラン終了として冒険バフ (攻撃・体力) を消費する。状態は /api/players の raid / raidSelf で全員へ配る (花火・気球と同じ方式)。
 // v5.50: ごほうびオリジナル人形に pochi (ポチ: 柴犬のせ兜のララフェル、白い服) を追加 (DOLL_TYPES)。人形の見た目と腕・翼の付け根はクライアント側だけ (v5.99) で、サーバーは従来どおり解放の管理だけ。
 // v5.49: 楽園島の新ミニゲーム2種の報酬を追加: basket (バスケットシュートのゴール +3pt、日次上限10) と goat (ヤギなでなで +1pt、日次上限20) を POINT_RULES と EARN_KINDS に追加。ボールの物理・ヤギの放浪/大喜び/休憩の状態はクライアント側だけ (v5.96) で、サーバーは従来どおり日次キャップだけを数える。
 // v5.48: 楽園の空の緑オーブの報酬 orb (+2pt、日次上限10) を POINT_RULES と EARN_KINDS に追加。オーブの位置・ポップ・再出現はクライアント側だけ (v5.92) で、サーバーは従来どおり日次キャップだけを数える。
@@ -134,6 +136,23 @@ async function storeInit() {
     for (const row of pr.rows) {
       advMem.set(row.login_id, { cave: !!row.cave, maze: !!row.maze, summit: !!row.summit, cleared: !!row.cleared, mode: row.mode || null, fishNormal: row.fish_normal || 0, fishRare: row.fish_rare || 0, buff: row.buff || 0, hpPts: row.hp_pts || 0, rpCave: !!row.rp_cave, rpMaze: !!row.rp_maze, rpSummit: !!row.rp_summit });
     }
+    await pool.query(`CREATE TABLE IF NOT EXISTS raid_state (
+      id INTEGER PRIMARY KEY,
+      alive BOOLEAN NOT NULL DEFAULT TRUE,
+      hp INTEGER NOT NULL DEFAULT 30000,
+      boss_x DOUBLE PRECISION NOT NULL DEFAULT -656,
+      respawn_at BIGINT NOT NULL DEFAULT 0,
+      princess TEXT NOT NULL DEFAULT 'captive'
+    )`); // v5.51: レイドボスの共有状態 (1行だけ。再デプロイでもボスの残りHP・復活時刻・お姫様の居場所が戻らないように)
+    const rr = await pool.query('SELECT * FROM raid_state WHERE id = 1');
+    if (rr.rows.length) {
+      const r0 = rr.rows[0];
+      raidState.alive = !!r0.alive;
+      raidState.hp = r0.hp;
+      raidState.bossX = Number(r0.boss_x);
+      raidState.respawnAt = Number(r0.respawn_at);
+      raidState.princess = r0.princess || 'captive';
+    }
     console.log('DB接続OK: アカウント ' + r.rows.length + ' 件を読み込みました');
   } catch (e) {
     console.error('DB初期化に失敗しました。メモリ保存にフォールバックします:', e.message);
@@ -213,6 +232,7 @@ const POINT_RULES = {
   orb:       { pts: 2,  cap: 10 },   // v5.48: 楽園の空の緑オーブ (クライアント v5.92 が申告)
   basket:    { pts: 3,  cap: 10 },   // v5.49: 楽園島のバスケットシュートのゴール (クライアント v5.96 が申告)
   goat:      { pts: 1,  cap: 20 },   // v5.49: 楽園島のヤギなでなで (クライアント v5.96 が申告)
+  raid:      { pts: 100, cap: 1 },   // v5.51: レイドボス撃破でエリア内の全員へ (サーバー側で付与。EARN_KINDS にも入れてあるが通常は /api/raid/attack の撃破処理から呼ばれる)
   adv_clear: { pts: 300, cap: 1 },   // v5.35: 冒険制覇ボーナス。呼ばれるのは cleared の false→true 遷移時だけなので一生に1回。cap は二重付与への保険。v5.39: 100→300 に訂正
   adv_replay: { pts: 100, cap: Infinity }   // v5.35: リプレイ制覇ボーナス。日次上限なし (リプレイ自体が解放者限定なのでインフレの心配なし)。v5.39: 20→100 に訂正
 };
@@ -462,7 +482,7 @@ function apiPlayers(body, res) {
   for (let i = 0; i < 3; i++) {
     if (birdsBy[i] && !presence.has(birdsBy[i].toLowerCase())) { birdsBy[i] = ''; birdsAt[i] = 0; }
   }
-  return sendJson(res, 200, { players: list, fireworksAt, balloonAt, balloonBy, birdsBy, birdsAt });
+  return sendJson(res, 200, { players: list, fireworksAt, balloonAt, balloonBy, birdsBy, birdsAt, raid: raidPublic(), raidSelf: raidSelfOf(meKey) });   // v5.51: レイドボスの共有状態と本人のラン状態も一緒に配る
 }
 
 // v4.9: 公園の気球。乗った本人には即時応答し、他の全員には /api/players 経由で伝わる (花火と同じ方式)
@@ -587,7 +607,7 @@ async function apiBoardDelete(body, res) {
 }
 
 // v5.16: クライアント側だけの遊び (クレーン/メリーゴーラウンド/入浴) の加算受付
-const EARN_KINDS = ['crane', 'crane_big', 'carousel', 'bath', 'milk', 'shell', 'shell_rare', 'flower', 'hammock', 'swim', 'scope', 'golf', 'juice', 'slide', 'crab', 'orb', 'basket', 'goat'];   // v5.40: shell/shell_rare を追加。v5.41: のんびりポイント3種を追加。v5.43: scope を追加。v5.44: golf を追加。v5.45: juice を追加。v5.46: slide を追加。v5.47: crab を追加。v5.48: orb を追加。v5.49: basket/goat を追加
+const EARN_KINDS = ['crane', 'crane_big', 'carousel', 'bath', 'milk', 'shell', 'shell_rare', 'flower', 'hammock', 'swim', 'scope', 'golf', 'juice', 'slide', 'crab', 'orb', 'basket', 'goat', 'raid'];   // v5.40: shell/shell_rare を追加。v5.41: のんびりポイント3種を追加。v5.43: scope を追加。v5.44: golf を追加。v5.45: juice を追加。v5.46: slide を追加。v5.47: crab を追加。v5.48: orb を追加。v5.49: basket/goat を追加。v5.51: raid (レイドボス撃破) を追加
 async function apiPointsEarn(body, res) {
   const a = authOf(body);
   if (!a) return sendJson(res, 401, { authFailed: true });
@@ -878,6 +898,216 @@ async function apiAdvPray(body, res) { return advBuffGain(body, res, 'pray'); }
 async function apiAdvCare(body, res) { return advBuffGain(body, res, 'care'); }
 async function apiAdvDrink(body, res) { return advBuffGain(body, res, 'drink'); }
 
+// ---------- v5.51: レイドボス (ワールド4) ----------
+// 街の西・山の向こうの谷 (ワールド座標 x −600 付近) にいる最強のボス。入場は全員OK
+// (ポイント・解放条件なし)。ボスはサーバー共有の1体で、誰かエリアにいる間だけ
+// 最深部 (x=-656) からゲートライン (x=-602) へ前進する。ダメージを与えると少し
+// 押し戻され、受けている間は前進が遅くなる。ゲートラインまで押し切られたら
+// エリア内の全員が街まで吹き飛ばされ、ボスは全回復して最深部へ戻る。
+// プレイヤーの体力はハート制 (5 + 魚の体力バフ分)。ボスの攻撃 (3秒ごと・予告1秒・
+// 範囲10m) で減り、0 になった人だけが吹き飛ばされる。攻撃バフ (atkMult) と魚の
+// 体力バフはラン終了時 (吹き飛ばし・帰還・ボス撃破) に消費される (adv 側の buff /
+// hpPts を 0 に戻す)。撃破するとエリア内の全員へ raid +100pt (日次上限1)、
+// お姫様は街へ行き、ボスは3時間後に復活してお姫様も檻へ戻る。
+// 調整値の検証は diag/raidsim601.mjs (v5.52: ソロはポクテ連打でもゲート到達で敗北・
+// バフ×2の4人で約9〜10分・3人ではほぼ不可能な想定)。
+const RAID_BOSS_MAXHP = 110000;         // 1人では絶対に届かない体力 (v5.52で大幅増)
+const RAID_BOSS_SPEED = 0.80;           // 前進速度 m/s (v5.52で加速)
+const RAID_BOSS_SLOW = 0.35;            // ダメージを受けている間 (2秒以内) の速度倍率 (v5.52で弱体化)
+const RAID_KNOCK = 0.0014;              // ダメージ1点あたりの押し戻し m (v5.52で弱体化)
+const RAID_BOSS_DEEP_X = -656;          // ボスの初期位置 (最深部側)
+const RAID_BOSS_MIN_X = -660;           // 押し戻しの下限 (初期位置より少しだけ奥まで)
+const RAID_BOSS_GATE_X = -602;          // ゲートライン (ここまで来たら全員吹き飛ばし)
+const RAID_BOSS_Z = 0;                  // ボスは谷の中央線 (z=0) を進む
+const RAID_BOSS_ATK_MS = 3000;          // ボスの攻撃間隔 (v5.52で短縮)
+const RAID_BOSS_TELE_MS = 1000;         // 攻撃の予告時間
+const RAID_BOSS_RANGE = 10;             // ボスの攻撃が届く距離 (水平距離。飛行中でも届く)
+const RAID_RESPAWN_MS = 3 * 3600 * 1000;   // 撃破から復活まで3時間
+const RAID_DMG = { punch: 1.2, beam: 90, missile: 150 };   // 基礎ダメージ (atkMult 倍される)
+const RAID_RANGE = { punch: 4, beam: 14, missile: 30 };     // 射程 (水平距離)
+const RAID_BEAM_CD_MS = 4000;           // ビームのクールダウン (クライアント側のチャージ2秒と合わせて周期6秒)
+const RAID_PUNCH_MIN_MS = 90;           // パンチの最小間隔 (連打の上限)
+const RAID_AMMO_MAX = 5;               // ミサイルの所持上限 (補充箱で回復)
+const RAID_CRATE = { x: -598, z: 6 };   // ミサイル補充箱の場所
+const RAID_AREA = { x0: -672, x1: -588, z0: -16, z1: 16 };   // ワールド4の範囲 (presence 座標の判定用)
+
+let raidState = { alive: true, hp: RAID_BOSS_MAXHP, bossX: RAID_BOSS_DEEP_X, respawnAt: 0, princess: 'captive', lastHitAt: 0, teleAt: 0, nextAtkAt: 0, wipeAt: 0 };
+const raidRuns = new Map();   // loginId -> {hearts, maxHearts, ammo, beamCdUntil, punchAt} (ラン中だけ存在)
+const raidBlown = new Map();  // loginId -> 吹き飛ばされた時刻 (ランが消えた後もクライアントへ届くよう少し残す)
+const raidFx = [];            // 直近の攻撃エフェクト {k, f, ts} (/api/players で配って全員に同じ演出を出す)
+
+async function raidSave() {
+  if (!pool) return;   // DBが無い環境ではメモリ内だけ (従来のフォールバックと同じ扱い)
+  try {
+    await pool.query(
+      `INSERT INTO raid_state (id, alive, hp, boss_x, respawn_at, princess) VALUES (1, $1, $2, $3, $4, $5)
+       ON CONFLICT (id) DO UPDATE SET alive = $1, hp = $2, boss_x = $3, respawn_at = $4, princess = $5`,
+      [raidState.alive, Math.round(raidState.hp), raidState.bossX, raidState.respawnAt, raidState.princess]);
+  } catch (e) { console.error('レイド状態のDB保存に失敗:', e.message); }
+}
+function raidInArea(p) {
+  return !!p && p.x >= RAID_AREA.x0 && p.x <= RAID_AREA.x1 && p.z >= RAID_AREA.z0 && p.z <= RAID_AREA.z1;
+}
+function raidAtkMult(key) {   // 冒険バフ (攻撃) の合計倍率。バフが無ければ 1
+  const m = buffMult(advProgressOf(key).buff || 0);
+  return m > 0 ? m : 1;
+}
+async function raidConsume(key) {   // ラン終了: 冒険バフ (攻撃) と魚の体力バフpt を使い切る
+  const prog = { ...advProgressOf(key) };
+  if (prog.buff || prog.hpPts) { prog.buff = 0; prog.hpPts = 0; await saveAdvProg(key, prog); }
+}
+function raidStartRun(key) {
+  const prog = advProgressOf(key);
+  const hearts = 5 + hpHearts(prog.hpPts | 0);   // 体力バフはハート上限に変わる (v5.37 と同じ換算)
+  const run = { hearts, maxHearts: hearts, ammo: RAID_AMMO_MAX, beamCdUntil: 0, punchAt: 0 };
+  raidRuns.set(key, run);
+  return run;
+}
+function raidTrimFx() {
+  const now = Date.now();
+  while (raidFx.length && now - raidFx[0].ts > 1500) raidFx.shift();
+  if (raidFx.length > 40) raidFx.splice(0, raidFx.length - 40);
+}
+function raidPublic() {   // /api/players で全員へ配る共有状態
+  const now = Date.now();
+  return {
+    alive: raidState.alive,
+    hpFrac: raidState.alive ? Math.max(0, raidState.hp / RAID_BOSS_MAXHP) : 0,
+    bossX: Math.round(raidState.bossX * 10) / 10,
+    respawnLeft: raidState.alive ? 0 : Math.max(0, Math.ceil((raidState.respawnAt - now) / 1000)),
+    princess: raidState.princess,
+    teleLeft: raidState.teleAt ? Math.max(0, raidState.teleAt + RAID_BOSS_TELE_MS - now) : -1,
+    wipeAt: raidState.wipeAt || 0,
+    fx: raidFx.filter(f => now - f.ts < 900)
+  };
+}
+function raidSelfOf(key) {   // /api/players で本人へだけ配る自分のラン状態
+  const run = raidRuns.get(key);
+  return {
+    hearts: run ? run.hearts : null,
+    maxHearts: run ? run.maxHearts : null,
+    ammo: run ? run.ammo : null,
+    beamCdLeft: run ? Math.max(0, run.beamCdUntil - Date.now()) : 0,
+    blownAt: raidBlown.get(key) || 0
+  };
+}
+function raidTick() {
+  const now = Date.now();
+  // 復活時刻が来たらボスが戻り、お姫様も檻へ帰る
+  if (!raidState.alive && raidState.respawnAt && now >= raidState.respawnAt) {
+    raidState.alive = true; raidState.hp = RAID_BOSS_MAXHP; raidState.bossX = RAID_BOSS_DEEP_X;
+    raidState.princess = 'captive'; raidState.respawnAt = 0; raidState.teleAt = 0; raidState.nextAtkAt = 0;
+    raidSave();
+  }
+  // エリアの出入り (presence の座標で判定)。出たらラン終了 → バフ消費
+  let anyone = false;
+  for (const [key, p] of presence) {
+    if (now - p.lastSeen > PRESENCE_FRESH_MS) continue;
+    if (raidInArea(p)) { anyone = true; if (!raidRuns.has(key)) raidStartRun(key); }
+    else if (raidRuns.has(key)) { raidRuns.delete(key); raidConsume(key); }
+  }
+  for (const key of [...raidRuns.keys()]) if (!presence.has(key)) { raidRuns.delete(key); raidConsume(key); }
+  for (const [key, ts] of [...raidBlown]) if (now - ts > 60000) raidBlown.delete(key);
+  if (!raidState.alive || !anyone) return;
+  // 前進 (ダメージを受けている間は遅くなる)
+  const slow = (now - raidState.lastHitAt < 2000) ? RAID_BOSS_SLOW : 1;
+  raidState.bossX += RAID_BOSS_SPEED * slow * 0.25;
+  if (raidState.bossX >= RAID_BOSS_GATE_X) {
+    // ゲートラインまで押し切られた: エリア内の全員を街まで吹き飛ばし、ボスは全回復で最深部へ
+    for (const key of raidRuns.keys()) raidBlown.set(key, now);
+    raidState.wipeAt = now;
+    raidState.bossX = RAID_BOSS_DEEP_X; raidState.hp = RAID_BOSS_MAXHP; raidState.teleAt = 0; raidState.nextAtkAt = 0;
+    raidSave();
+    return;
+  }
+  // ボスの攻撃: 範囲内に誰かいれば予告 (1秒) → 範囲内の全員に1ダメージ
+  if (raidState.teleAt) {
+    if (now >= raidState.teleAt + RAID_BOSS_TELE_MS) {
+      raidState.teleAt = 0;
+      raidState.nextAtkAt = now + RAID_BOSS_ATK_MS;
+      raidFx.push({ k: 'bossatk', f: '', ts: now }); raidTrimFx();
+      for (const [key, p] of presence) {
+        if (now - p.lastSeen > PRESENCE_FRESH_MS) continue;
+        const run = raidRuns.get(key);
+        if (!run) continue;
+        if (Math.hypot(p.x - raidState.bossX, p.z - RAID_BOSS_Z) <= RAID_BOSS_RANGE) {
+          run.hearts -= 1;
+          if (run.hearts <= 0) raidBlown.set(key, now);   // 体力が尽きた人だけ吹き飛ばされる (ラン終了とバフ消費はエリアを出た時点で)
+        }
+      }
+    }
+  } else if (now >= raidState.nextAtkAt) {
+    let inRange = false;
+    for (const [key, p] of presence) {
+      if (now - p.lastSeen > PRESENCE_FRESH_MS) continue;
+      if (!raidRuns.has(key)) continue;
+      if (Math.hypot(p.x - raidState.bossX, p.z - RAID_BOSS_Z) <= RAID_BOSS_RANGE) { inRange = true; break; }
+    }
+    if (inRange) raidState.teleAt = now;
+    else raidState.nextAtkAt = now + 1000;   // 誰も届く場所にいなければ1秒後に再判定
+  }
+}
+setInterval(raidTick, 250);
+
+async function apiRaidAttack(body, res) {
+  const a = authOf(body);
+  if (!a) return sendJson(res, 401, { authFailed: true });
+  const key = a.loginId.toLowerCase();
+  const kind = String(body.kind || '');
+  if (!RAID_RANGE[kind]) return sendJson(res, 400, { error: '不明な攻撃です' });
+  const now = Date.now();
+  const fail = (code, error) => sendJson(res, code, { error, raid: raidPublic(), raidSelf: raidSelfOf(key) });
+  if (!raidState.alive) return fail(400, 'ボスはまだ復活していない（あと' + Math.max(0, Math.ceil((raidState.respawnAt - now) / 60000)) + '分）');
+  const p = presence.get(key);
+  if (!p || now - p.lastSeen > PRESENCE_FRESH_MS || !raidInArea(p)) return fail(400, 'レイドエリアにいないみたい');
+  let run = raidRuns.get(key);
+  if (!run) run = raidStartRun(key);
+  const dist = Math.hypot(p.x - raidState.bossX, p.z - RAID_BOSS_Z);   // 水平距離だけ (飛行中でも同じ扱い)
+  if (dist > RAID_RANGE[kind]) return fail(400, kind === 'punch' ? '遠すぎてパンチが届かない！' : kind === 'beam' ? '遠すぎてビームが届かない！' : '遠すぎてミサイルが届かない！');
+  if (kind === 'punch' && now - run.punchAt < RAID_PUNCH_MIN_MS) return fail(429, '速すぎ！少し待って');
+  if (kind === 'beam' && now < run.beamCdUntil) return fail(429, 'ビームはあと' + Math.ceil((run.beamCdUntil - now) / 1000) + '秒で撃てる');
+  if (kind === 'missile' && run.ammo <= 0) return fail(400, 'ミサイルが無い！ゲート脇の補充箱で補充して');
+  if (kind === 'punch') run.punchAt = now;
+  if (kind === 'beam') run.beamCdUntil = now + RAID_BEAM_CD_MS;
+  if (kind === 'missile') run.ammo -= 1;
+  const dmg = Math.round(RAID_DMG[kind] * raidAtkMult(key) * 10) / 10;
+  raidState.hp -= dmg;
+  raidState.bossX = Math.max(RAID_BOSS_MIN_X, raidState.bossX - dmg * RAID_KNOCK);   // ダメージで少し押し戻される
+  raidState.lastHitAt = now;
+  raidFx.push({ k: kind, f: key, ts: now }); raidTrimFx();
+  let added = null, points = null;
+  if (raidState.hp <= 0) {
+    // 撃破: お姫様を救出。エリア内の全員へ +100pt (日次上限1)、全員のバフを消費し、お姫様は街へ
+    raidState.hp = 0; raidState.alive = false;
+    raidState.respawnAt = now + RAID_RESPAWN_MS;
+    raidState.princess = 'town'; raidState.teleAt = 0;
+    for (const [k2, p2] of presence) {
+      if (now - p2.lastSeen > PRESENCE_FRESH_MS || !raidInArea(p2)) continue;
+      const r = await awardPoints(k2, 'raid');
+      if (k2 === key) { added = r.added; points = r.total; }
+      await raidConsume(k2);
+    }
+    await raidSave();
+  }
+  const resp = { ok: true, dmg, raid: raidPublic(), raidSelf: raidSelfOf(key) };
+  if (points !== null) { resp.points = points; resp.added = added; }
+  return sendJson(res, 200, resp);
+}
+
+async function apiRaidRefill(body, res) {
+  const a = authOf(body);
+  if (!a) return sendJson(res, 401, { authFailed: true });
+  const key = a.loginId.toLowerCase();
+  const now = Date.now();
+  const p = presence.get(key);
+  if (!p || now - p.lastSeen > PRESENCE_FRESH_MS || !raidInArea(p)) return sendJson(res, 400, { error: 'レイドエリアにいないみたい', raidSelf: raidSelfOf(key) });
+  if (Math.hypot(p.x - RAID_CRATE.x, p.z - RAID_CRATE.z) > 2.5) return sendJson(res, 400, { error: '補充箱のそばでないと補充できない', raidSelf: raidSelfOf(key) });
+  let run = raidRuns.get(key);
+  if (!run) run = raidStartRun(key);
+  run.ammo = RAID_AMMO_MAX;
+  return sendJson(res, 200, { ok: true, raidSelf: raidSelfOf(key) });
+}
+
 async function apiPointsAll(body, res) {
   const a = authOf(body);
   if (!a) return sendJson(res, 401, { authFailed: true });
@@ -906,7 +1136,8 @@ const API = {
   '/api/points/me': apiPointsMe,
   '/api/points/all': apiPointsAll, '/api/avatar/set': apiAvatarSet, '/api/doll/grant': apiDollGrant, '/api/wings/grant': apiWingsGrant,
   '/api/adv/grant': apiAdvGrant, '/api/adv/state': apiAdvState, '/api/adv/touch': apiAdvTouch, '/api/adv/boss': apiAdvBoss, '/api/adv/fish': apiAdvFish,
-  '/api/adv/replay-clear': apiAdvReplayClear, '/api/adv/replay-stage': apiAdvReplayStage, '/api/adv/replay-boss': apiAdvReplayBoss, '/api/adv/replay-reset': apiAdvReplayReset, '/api/adv/pray': apiAdvPray, '/api/adv/care': apiAdvCare, '/api/adv/drink': apiAdvDrink
+  '/api/adv/replay-clear': apiAdvReplayClear, '/api/adv/replay-stage': apiAdvReplayStage, '/api/adv/replay-boss': apiAdvReplayBoss, '/api/adv/replay-reset': apiAdvReplayReset, '/api/adv/pray': apiAdvPray, '/api/adv/care': apiAdvCare, '/api/adv/drink': apiAdvDrink,
+  '/api/raid/attack': apiRaidAttack, '/api/raid/refill': apiRaidRefill   // v5.51: レイドボス
 };
 
 // ---------- HTTP ----------
