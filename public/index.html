@@ -115,6 +115,21 @@
   #golfBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(38,110,52,0.94); color: #fff; border: 1px solid rgba(170,255,180,0.65); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; touch-action: none; user-select: none; -webkit-user-select: none; }
   #juiceBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(214,120,32,0.94); color: #fff; border: 1px solid rgba(255,224,160,0.65); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
   #crabBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(216,84,58,0.94); color: #fff; border: 1px solid rgba(255,205,170,0.65); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
+  #raidGateBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(110,40,50,0.94); color: #fff; border: 1px solid rgba(255,170,150,0.65); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
+  #raidBtns { position: fixed; left: 50%; transform: translateX(-50%); bottom: 118px; z-index: 17; display: flex; gap: 8px; align-items: center; }
+  #raidBtns button { color: #fff; border-radius: 10px; padding: 10px 14px; font-size: 14px; font-weight: bold; }
+  #raidPunchBtn { background: rgba(190,110,30,0.94); border: 1px solid rgba(255,217,160,0.65); }
+  #raidBeamBtn { background: rgba(40,110,190,0.94); border: 1px solid rgba(160,210,255,0.65); touch-action: none; user-select: none; -webkit-user-select: none; }
+  #raidMisBtn { background: rgba(120,50,160,0.94); border: 1px solid rgba(220,180,255,0.65); }
+  #raidRefillBtn { background: rgba(90,90,100,0.94); border: 1px solid rgba(220,220,220,0.6); }
+  #raidCharge { position: fixed; left: 50%; transform: translateX(-50%); bottom: 170px; z-index: 17; width: 180px; height: 10px; background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.55); border-radius: 5px; overflow: hidden; }
+  #raidChargeFill { height: 100%; width: 0%; background: linear-gradient(90deg, #7db8ff, #bfe0ff, #ffffff); }
+  #raidHud { position: fixed; left: 50%; transform: translateX(-50%); top: 108px; z-index: 16; width: min(92vw, 420px); background: rgba(24,14,20,0.88); border: 1px solid rgba(255,150,130,0.5); border-radius: 12px; padding: 8px 12px; font-size: 13px; color: #fff; pointer-events: none; }
+  #raidHud .rname { font-weight: bold; color: #ffb3a0; margin-bottom: 4px; }
+  #raidBossHpWrap { height: 12px; background: rgba(0,0,0,0.55); border: 1px solid rgba(255,255,255,0.4); border-radius: 6px; overflow: hidden; margin-bottom: 4px; }
+  #raidBossHp { height: 100%; width: 100%; background: linear-gradient(90deg, #ff5f45, #ff9d45); transition: width 0.25s; }
+  #raidHud .rsub { display: flex; justify-content: space-between; gap: 8px; }
+  #raidVignette { position: fixed; inset: 0; z-index: 15; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, rgba(255,30,10,0) 52%, rgba(255,40,20,0.28) 78%, rgba(190,10,5,0.62) 100%); }
   #golfPower { position: fixed; left: 50%; transform: translateX(-50%); bottom: 118px; z-index: 17; width: 180px; height: 10px; background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.55); border-radius: 5px; overflow: hidden; }
   #golfPowerFill { height: 100%; width: 0%; background: linear-gradient(90deg, #7dd87d, #ffd94d, #ff7d4d); }
   #golfPanel { position: fixed; left: 50%; transform: translateX(-50%); bottom: 170px; z-index: 17; background: rgba(22,44,26,0.92); border: 1px solid rgba(160,255,170,0.55); border-radius: 10px; padding: 7px 8px 7px 12px; font-size: 13px; color: #fff; display: flex; gap: 10px; align-items: center; }
@@ -182,7 +197,7 @@
 <div id="authScreen" class="screen">
   <div class="card">
     <h1>StarryApa</h1>
-    <div class="sub">みんなで歩ける小さなお店（v5.99）</div>
+    <div class="sub">みんなで歩ける小さなお店（v6.02）</div>
     <div class="tabs">
       <button id="tabLogin" class="active">ログイン</button>
       <button id="tabRegister">新規登録</button>
@@ -286,6 +301,19 @@
 <button id="chuBtn" class="hidden">💗 ちゅー</button>
 <button id="gateBtn" class="hidden">🌀 ゲートに入る</button>
 <button id="parBtn" class="hidden">🏝 楽園へ行く</button>
+<button id="raidGateBtn" class="hidden">🌀 レイドゲートに入る</button>
+<div id="raidBtns" class="hidden">
+  <button id="raidPunchBtn" class="hidden">👊 パンチ</button>
+  <button id="raidBeamBtn" class="hidden">🔆 ビーム</button>
+  <button id="raidMisBtn" class="hidden">🚀 ミサイル</button>
+  <button id="raidRefillBtn" class="hidden">📦 ミサイル補充</button>
+</div>
+<div id="raidCharge" class="hidden"><div id="raidChargeFill"></div></div>
+<div id="raidHud" class="hidden">
+  <div class="rname">👹 最強の魔神</div>
+  <div id="raidBossHpWrap"><div id="raidBossHp"></div></div>
+  <div class="rsub"><span id="raidHearts"></span><span id="raidInfo"></span></div>
+</div>
 <button id="hamBtn" class="hidden">🌴 ハンモックで寝る</button>
 <button id="shellBtn" class="hidden">🐚 貝をひろう</button>
 <button id="scopeBtn" class="hidden">🔭 望遠鏡をのぞく</button>
@@ -301,6 +329,7 @@
 <div id="basketPower" class="hidden"><div id="basketPowerFill"></div></div>
 <div id="basketPanel" class="hidden"><span id="basketInfo">🏀 バスケットシュート</span><button id="basketResetBtn">ボールを戻す</button></div>
 <div id="scopeVignette" class="hidden"></div>
+<div id="raidVignette"></div>
 <button id="mazeBtn" class="hidden">🌀 迷宮に入る</button>
 <button id="hintBtn" class="hidden">💡 ヒント</button>
 <button id="treeBtn" class="hidden">🌳 ツリーハウスに登る</button>
@@ -1079,6 +1108,8 @@ async function initRoom() {
     renderer.setSize(innerWidth, innerHeight);
   });
   buildParadiseGateTown();   // v5.68: 楽園ゲート。v5.73: 公園の西から町の南端 (商店街の南の芝生) へ移設
+  buildRaidGateTown();   // v6.00: レイドゲート (山の西のふもと)
+  buildWorld4();         // v6.00: レイドエリア一式 (クライアントの部品のみ・GLBなし)
   roomReady = true;
 }
 
@@ -1654,7 +1685,9 @@ const BOXES = [ // [minX, maxX, minZ, maxZ] three.js座標
   [-1.9, -1.3, 20.0, 20.6],     // 羊2
   [1.6, 2.2, 26.0, 26.6],       // 羊3
   [-25.15, -24.05, 37.25, 38.35],   // v5.68: 楽園ゲートの柱。v5.73: 南端へ移設 (西の柱)
-  [-20.55, -19.45, 37.25, 38.35]    // v5.73: 楽園ゲートの柱 (東)
+  [-20.55, -19.45, 37.25, 38.35],   // v5.73: 楽園ゲートの柱 (東)
+  [-61.05, -59.95, -2.85, -1.75],   // v6.00: レイドゲートの柱 (山の西のふもと、南の柱)
+  [-61.05, -59.95, 1.75, 2.85]      // v6.00: レイドゲートの柱 (北の柱)
 ];
 // v3.5: 歩ける範囲は「店内」「庭」「出入口の通り道」の3つの矩形の和集合。
 // 西の壁は通り道の幅だけ抜けられる (ドアが開いている)
@@ -1719,7 +1752,11 @@ const REGIONS = [
   [636, 643, -32, -24],        // 洞窟の広間
   [624, 656, -44, -6],         // v5.63: 滝の高原の上面 (乗っている間だけ歩ける。地上からの侵入は W2_BOXES_PLATEAU が防ぐ)
   [594, 626, -54, -22],        // 遺跡の迷宮 (地下。表面の北の高原と重なるが階で区別)
-  [-54, 54, 546, 654]          // v5.68: 楽園島全体 (歩行; 高さは groundH の w3H が見る)
+  [-54, 54, 546, 654],         // v5.68: 楽園島全体 (歩行; 高さは groundH の w3H が見る)
+  // v6.00: レイドゲート前の通路 (山の地面の西端からゲート前まで。山の裾 (中心(-47,0) 半径12) の外なので高さ0)
+  [-63.5, -59.5, -4.5, 4.5],
+  // v6.00: レイドエリア (ワールド4)。谷の回廊 (高さは groundH の w4H が見る)
+  [-670, -590, -14, 14]
 ];
 // v3.19: 地面の高さ。山 (中心(-47,0)・裾の半径12・頂上の半径3.5・高さ5.58) の上だけ高くなる
 const BOXES1F = [ // v5.9: 学校1階の仕切りと家具 (自分が1階にいる時だけ効く)
@@ -1867,9 +1904,31 @@ const W3_BOXES = [
   [43.73, 44.27, 603.73, 604.27],   // ヤシの幹
   [-20.45, -19.55, 583.55, 584.45],   // v5.83: 展望デッキの望遠鏡 (三脚の足元。北の柵に接して置き、両脇は通れる)
 ];
+// v6.00: レイドエリア (ワールド4) の地形。谷の回廊は平ら (高さ0)。引数は local 座標 (x+600, z)。
+// 谷の両側の山や最深部の岩壁は見た目だけの小道具で、歩ける範囲は REGIONS の回廊だけ。
+function w4H(lx, lz) { return 0; }
+// v6.00: レイドエリアの当たり判定 [minX, maxX, minZ, maxZ] (ワールド座標)
+const W4_BOXES = [
+  [-596.55, -595.45, -2.85, -1.75],   // ワールド4側ゲートの柱 (南)
+  [-596.55, -595.45, 1.75, 2.85],     // ワールド4側ゲートの柱 (北)
+  [-598.6, -597.4, 5.4, 6.6],         // ミサイル補充箱
+  [-665.3, -664.9, -1.3, 1.3],        // お姫様の檻 (西の壁)
+  [-665.3, -662.7, -1.3, -0.9],       // お姫様の檻 (南の壁)
+  [-665.3, -662.7, 0.9, 1.3],         // お姫様の檻 (北の壁)
+  [-663.1, -662.7, -1.3, -0.5],       // お姫様の檻 (東の壁・南。真ん中は入口の隙間)
+  [-663.1, -662.7, 0.5, 1.3]          // お姫様の檻 (東の壁・北)
+];
 function groundHS(x, z, raw) {   // v5.61: raw=true の時は ±0.2 の段差リミッターを外す (飛行時の足元サーフェス計算用)
   // v5.9: 学校の中。階段は坂として登れる。階の判定は直前の高さ (階段からしか2階へ行けないので連続する)
   let h;
+  if (x < -300) {   // v6.00: レイドエリア (平らな谷。階の概念はないので groundH + 段差リミッター)
+    h = groundH(x, z);
+    if (!raw) {
+      if (h > selfStandY + 0.2) h = selfStandY + 0.2;
+      if (h < selfStandY - 0.2) h = selfStandY - 0.2;
+    }
+    return h;
+  }
   if (z > 300) {   // v5.68: 楽園島 (高さマップのみ。階の概念はないので groundH + 段差リミッター)
     h = groundH(x, z);
     if (!raw) {
@@ -1939,6 +1998,7 @@ function collideF(nx, nz, list) {
   return [fx, fz];
 }
 function groundH(x, z) {
+  if (x < -300) return w4H(x + 600, z);   // v6.00: レイドエリア (ワールド4)
   if (z > 300) return w3H(x, z - 600);   // v5.68: 楽園島
   if (x > 300) {   // v5.42: 冒険ワールドのベースの高さ (山・吊り橋・峡谷だけ。迷宮/高原/デッキは groundHS 側)
     const lx = x - 600, lz = z;
@@ -2496,6 +2556,7 @@ let gateGlowMat = null; const stoneMats = {};
 let celebrated = false, tumble = null, noFlyToastAt = 0;
 function inW2() { return pos.x > 300; }
 function inW3() { return pos.z > 300; }   // v5.68: 楽園島にいるか
+function inW4() { return pos.x < -300; }   // v6.00: レイドエリア (ワールド4) にいるか
 function inMaze() { return pos.x > 300 && selfStandY < -5; }
 function teleport(x, z, standY) { pos.x = x; pos.z = z; selfStandY = standY; syncBgmArea(); }   // v5.68: エリアが変わったら BGM も切り替える
 async function loadWorld2() {
@@ -3419,6 +3480,8 @@ async function pollPlayers() {
   // v5.13: 怪鳥の騎乗状態を全員で共有する
   if (Array.isArray(data.birdsBy)) birdsBy = data.birdsBy;
   if (Array.isArray(data.birdsAt)) birdsAt = data.birdsAt;
+  // v6.00: レイドボスの共有状態 (全員が同じボス位置・HP・お姫様を見る)
+  if (data.raid) updateRaidFromPoll(data.raid, data.raidSelf);
 }
 
 function logOnce(m) {
@@ -3562,6 +3625,9 @@ function renderLoop() {
       } else if (nx > 300 || pos.x > 300) {   // v5.42: 冒険ワールドの飛行範囲は島の円の中だけ (町とは行き来できない)
         const dx = nx - 600, dz = nz, dd = Math.hypot(dx, dz);
         if (dd > 78) { nx = 600 + dx / dd * 78; nz = dz / dd * 78; }
+      } else if (nx < -300 || pos.x < -300) {   // v6.00: レイドエリアの飛行範囲は谷の円の中だけ (町とは行き来できない)
+        const dx = nx + 600, dz = nz, dd = Math.hypot(dx, dz);
+        if (dd > 78) { nx = -600 + dx / dd * 78; nz = dz / dd * 78; }
       } else {
         const dx = nx + 15, dz = nz - 5, dd = Math.hypot(dx, dz);
         if (dd > 105) { nx = -15 + dx / dd * 105; nz = 5 + dz / dd * 105; }
@@ -3572,6 +3638,7 @@ function renderLoop() {
       if (inSchool(nx, nz)) [nx, nz] = collideF(nx, nz, selfStandY > 1.2 ? BOXES2F : BOXES1F);   // v5.9: 学校の家具は階ごとに
       if (inHouse(nx, nz)) [nx, nz] = collideF(nx, nz, selfStandY > 1.2 ? HOUSE_BOXES2F : HOUSE_BOXES1F);   // v5.22: StarryHouseの家具は階ごとに
       if (nz > 300) [nx, nz] = collideF(nx, nz, W3_BOXES);   // v5.68: 楽園島の障害物 (小屋・ヤシ・デッキの柵・島ゲートの柱)
+      if (nx < -300) [nx, nz] = collideF(nx, nz, W4_BOXES);   // v6.00: レイドエリアの障害物 (ゲートの柱・補充箱・お姫様の檻)
       if (nx > 300) {   // v5.42: 冒険ワールドの障害物 (迷宮の中とデッキの上は専用リスト)
         if (selfStandY < -5) [nx, nz] = collideF(nx, nz, MAZE_BOXES);
         else { [nx, nz] = collideF(nx, nz, W2_BOXES); if (!wingMode && !onMound) [nx, nz] = collideF(nx, nz, W2_BOXES_MOUND); if (!wingMode && !onPlateau && selfStandY <= 3.5) [nx, nz] = collideF(nx, nz, W2_BOXES_PLATEAU); if (selfStandY > 2) [nx, nz] = collideF(nx, nz, W2_BOXES_DECK); if (selfStandY > -1 && selfStandY < 3.5) { [nx, nz] = collideF(nx, nz, W2_BOXES_CAVE); [nx, nz] = collideTrialDoors(nx, nz); } }   // v5.45: 洞窟の試練の扉。v5.54: 土饅頭の箱は乗っている時と飛行中は外す。v5.63: 高原の地盤の箱は乗っている時・飛行中・屋根の高さにいる間は外す。洞窟の石の箱は洞窟の高さの時だけ
@@ -3661,7 +3728,7 @@ function renderLoop() {
     const inHou = inHouse(pos.x, pos.z);  // v5.22: 〈StarryHouse〉の中
     const inHouseArea = pos.x > -5.6 && pos.x < 11.7 && pos.z > -24.7 && pos.z < -5.0;  // v5.22: StarryHouseの敷地と小道
     const westMinX = (pos.z > -14.5 && pos.z < 30.5) ? -39.6 : -30.4;  // v3.18: 横の道の緯度では地面の西端まで
-    const camMinX = inPlay ? -39.5 : (inCha ? -9.6 : (inYu ? -9.6 : (inSir ? -46.4 : (inSch ? -29.8 : (inMia ? -9.5 : (inPoku ? -9.0 : (inReina ? -14.9 : (inIkuo ? -38.3 : (inUme ? -38.0 : (onMtn ? -60.5 : (pos.x < -3.85 ? westMinX : -3.75)))))))))));
+    const camMinX = inPlay ? -39.5 : (inCha ? -9.6 : (inYu ? -9.6 : (inSir ? -46.4 : (inSch ? -29.8 : (inMia ? -9.5 : (inPoku ? -9.0 : (inReina ? -14.9 : (inIkuo ? -38.3 : (inUme ? -38.0 : (onMtn ? -64.5 : (pos.x < -3.85 ? westMinX : -3.75)))))))))));
     const camMaxX = inPlay ? -30.1 : (inCha ? -5.2 : (inYu ? -5.2 : (inSir ? -42.0 : (inSch ? -24.2 : (inMia ? -5.3 : (inPoku ? -5.8 : (inReina ? -10.2 : (inIkuo ? -34.75 : (inUme ? -34.7 : (onMtn ? -33.0 : (pos.x < -3.85 ? -4.35 : 3.75)))))))))));
     // v3.8.1: z方向の限界も外では小道の端まで広げる (店内の値のままだと小道で真上視点になっていた)
     // v3.9: 公園の西端・芝生の端まで広げる
@@ -3690,6 +3757,9 @@ function renderLoop() {
     }
     if (pos.z > 300) {   // v5.68: 楽園島も開けた空なので島全体
       camMinX2 = -66; camMaxX2 = 66; camMinZ2 = 534; camMaxZ2 = 666;
+    }
+    if (pos.x < -300) {   // v6.00: レイドエリアは谷全体 (回廊とその少し外側まで)
+      camMinX2 = -672; camMaxX2 = -588; camMinZ2 = -16; camMaxZ2 = 16;
     }
     let tMax = D;
     if (fwdX > 0.0001) tMax = Math.min(tMax, (pos.x - camMinX2) / fwdX);
@@ -3854,11 +3924,13 @@ function renderLoop() {
   }
   updateMinions(dt, now);   // v5.45: 相棒ミニオンの追従
   if (world2Loaded) { updateTrialDoors(dt); updateAnimals(dt, now); updateFishShadows(now); updateBossVisual(now); tickMazeHint(now); updateCampfire(now); updateShrine(now); }   // v5.45 (v5.54: 迷宮ヒントの星も / v5.58: 焚き火の炎 / v5.59: 祠の星)
+  tickRaid(now, dt);   // v6.00: レイドボス・お姫様・演出の毎フレーム更新
   if (world3Loaded) { updateCrabs(dt, now); updatePetals3(dt); updateOrbs3(now); }   // v5.68: カニの放浪 / v5.75: 花びら / v5.92: 緑オーブの漂いとポップ判定
   updateShells(now);   // v5.68: 貝殻のキラキラ
   if (world3Loaded) updateGolf(dt, now);   // v5.85: パターゴルフ (チャージとボールの転がり)
   if (world3Loaded) { updateBasket(dt, now); updateGoats(dt, now); }   // v5.96: バスケットのボール物理 / ヤギの放浪と大喜び
   for (const gm of parGateMats) gm.emissiveIntensity = PARADISE_OPEN ? 2.2 + Math.sin(now * 0.003) * 0.7 : 0.2;   // v5.68: 楽園ゲートのグロー (両側)。v5.69: 閉じている間は脈動させず暗く固定
+  for (const gm of raidGateMats) gm.emissiveIntensity = 2.0 + Math.sin(now * 0.003) * 0.7;   // v6.00: レイドゲートのグロー (両側)
   if (lying && selfAvatar && now > lying.zzzAt) { setBubble(selfAvatar, '💤'); lying.zzzAt = now + 3600; }   // v5.68: 寝ている間は💤をゆっくり繰り返す
   // v5.13: 怪鳥のアニメーション (止まり木で待つ / 自分が飛行 / 他の人が飛行)
   for (let bi = 0; bi < 3; bi++) {
@@ -4056,7 +4128,7 @@ const bgmEl = $('bgm');
 let musicOn = false;
 // v5.68: エリアごとに BGM を切り替える (街 = 通常版 / 冒険ワールド = 星空パッド版 / 楽園島 = ハープ版)
 const BGM_TRACKS = { town: 'assets/starry_waltz.mp3', w2: 'assets/starry_waltz_hoshizora_pad.mp3', w3: 'assets/starry_waltz_harp.mp3' };
-function bgmTrackFor(x, z) { if (z > 300) return BGM_TRACKS.w3; if (x > 300) return BGM_TRACKS.w2; return BGM_TRACKS.town; }
+function bgmTrackFor(x, z) { if (z > 300) return BGM_TRACKS.w3; if (x > 300) return BGM_TRACKS.w2; if (x < -300) return BGM_TRACKS.w2; return BGM_TRACKS.town; }   // v6.00: レイドエリアは冒険と同じ星空パッド版
 let bgmCur = BGM_TRACKS.town;
 function syncBgmArea() {   // テレポートでエリアが変わった時だけ呼ばれる (毎フレームは呼ばない)。OFF の間は曲だけ合わせておき、ON にした時に今のエリアの曲が流れる
   const t = bgmTrackFor(pos.x, pos.z);
@@ -4398,7 +4470,7 @@ $('boardInput').addEventListener('keydown', e => {
   else if (e.key === 'Escape') $('boardInput').blur();
 });
 setInterval(() => {
-  if (!inRoom) { $('scopeBtn').classList.add('hidden'); $('scopeExitBtn').classList.add('hidden'); $('slideBtn').classList.add('hidden'); $('boardBtn').classList.add('hidden'); $('fwBtn').classList.add('hidden'); $('craneBtn').classList.add('hidden'); $('rideBtn').classList.add('hidden'); $('balBtn').classList.add('hidden'); $('bathBtn').classList.add('hidden'); $('birdBtn').classList.add('hidden'); $('flyPad').classList.add('hidden'); $('wingBtn').classList.add('hidden'); $('wingPad').classList.add('hidden'); $('milkBtn').classList.add('hidden'); $('mofuBtn').classList.add('hidden'); $('hugBtn').classList.add('hidden'); $('chuBtn').classList.add('hidden'); $('gateBtn').classList.add('hidden'); $('parBtn').classList.add('hidden'); $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden'); $('juiceBtn').classList.add('hidden'); $('crabBtn').classList.add('hidden'); $('golfBtn').classList.add('hidden'); $('golfPanel').classList.add('hidden'); $('golfPower').classList.add('hidden'); $('basketBtn').classList.add('hidden'); $('goatBtn').classList.add('hidden'); $('basketPanel').classList.add('hidden'); $('basketPower').classList.add('hidden'); $('mazeBtn').classList.add('hidden'); $('hintBtn').classList.add('hidden'); $('treeBtn').classList.add('hidden'); $('stoneBtn').classList.add('hidden'); $('fishBtn').classList.add('hidden'); $('fishEatBtn').classList.add('hidden'); $('prayBtn').classList.add('hidden'); $('careBtn').classList.add('hidden'); $('drinkBtn').classList.add('hidden'); return; }
+  if (!inRoom) { $('scopeBtn').classList.add('hidden'); $('scopeExitBtn').classList.add('hidden'); $('slideBtn').classList.add('hidden'); $('boardBtn').classList.add('hidden'); $('fwBtn').classList.add('hidden'); $('craneBtn').classList.add('hidden'); $('rideBtn').classList.add('hidden'); $('balBtn').classList.add('hidden'); $('bathBtn').classList.add('hidden'); $('birdBtn').classList.add('hidden'); $('flyPad').classList.add('hidden'); $('wingBtn').classList.add('hidden'); $('wingPad').classList.add('hidden'); $('milkBtn').classList.add('hidden'); $('mofuBtn').classList.add('hidden'); $('hugBtn').classList.add('hidden'); $('chuBtn').classList.add('hidden'); $('gateBtn').classList.add('hidden'); $('parBtn').classList.add('hidden'); $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden'); $('juiceBtn').classList.add('hidden'); $('crabBtn').classList.add('hidden'); $('golfBtn').classList.add('hidden'); $('golfPanel').classList.add('hidden'); $('golfPower').classList.add('hidden'); $('basketBtn').classList.add('hidden'); $('goatBtn').classList.add('hidden'); $('basketPanel').classList.add('hidden'); $('basketPower').classList.add('hidden'); $('mazeBtn').classList.add('hidden'); $('hintBtn').classList.add('hidden'); $('treeBtn').classList.add('hidden'); $('stoneBtn').classList.add('hidden'); $('fishBtn').classList.add('hidden'); $('fishEatBtn').classList.add('hidden'); $('prayBtn').classList.add('hidden'); $('careBtn').classList.add('hidden'); $('drinkBtn').classList.add('hidden'); $('raidGateBtn').classList.add('hidden'); $('raidBtns').classList.add('hidden'); $('raidCharge').classList.add('hidden'); $('raidHud').classList.add('hidden'); return; }
   const d = Math.hypot(pos.x - BOARD_POS.x, pos.z - BOARD_POS.z);
   $('boardBtn').classList.toggle('hidden', d > 2.6 || flyBird >= 0 || wingMode);   // v5.38: 翼で飛行中は出さない (翼パッドとかぶる)
   const df = Math.hypot(pos.x - FW_POS.x, pos.z - FW_POS.z);
@@ -4457,6 +4529,7 @@ setInterval(() => {
   if (inW3()) {
     // v5.68: 楽園島のボタン出し分け (冒険ワールドのボタンは全部隠す)
     gb.classList.add('hidden');
+    $('raidGateBtn').classList.add('hidden'); $('raidBtns').classList.add('hidden'); $('raidHud').classList.add('hidden'); $('raidCharge').classList.add('hidden');   // v6.00: レイドのボタンも隠す
     $('mazeBtn').classList.add('hidden'); $('hintBtn').classList.add('hidden'); $('treeBtn').classList.add('hidden'); $('stoneBtn').classList.add('hidden'); $('fishBtn').classList.add('hidden'); $('fishEatBtn').classList.add('hidden'); $('prayBtn').classList.add('hidden'); $('careBtn').classList.add('hidden'); $('drinkBtn').classList.add('hidden');
     if (quizOpen) closeQuiz(); if (fishState) fishState = null;
     const pb2 = $('parBtn');
@@ -4488,9 +4561,29 @@ setInterval(() => {
     const petT = nearestPetTarget();
     $('crabBtn').classList.toggle('hidden', petT !== 'crab');
     $('goatBtn').classList.toggle('hidden', petT !== 'goat');
+  } else if (inW4()) {
+    // v6.00: レイドエリアのボタン出し分け (他のワールドのボタンは全部隠す)
+    gb.classList.add('hidden');
+    $('parBtn').classList.add('hidden'); $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden'); $('juiceBtn').classList.add('hidden'); $('crabBtn').classList.add('hidden'); $('goatBtn').classList.add('hidden'); $('scopeBtn').classList.add('hidden'); $('slideBtn').classList.add('hidden'); $('golfBtn').classList.add('hidden'); $('golfPanel').classList.add('hidden'); $('golfPower').classList.add('hidden'); $('basketBtn').classList.add('hidden'); $('basketPanel').classList.add('hidden'); $('basketPower').classList.add('hidden');
+    $('mazeBtn').classList.add('hidden'); $('hintBtn').classList.add('hidden'); $('treeBtn').classList.add('hidden'); $('stoneBtn').classList.add('hidden'); $('fishBtn').classList.add('hidden'); $('fishEatBtn').classList.add('hidden'); $('prayBtn').classList.add('hidden'); $('careBtn').classList.add('hidden');
+    if (quizOpen) closeQuiz(); if (fishState) fishState = null;
+    const rgb = $('raidGateBtn');
+    rgb.textContent = '🌀 街へ戻る';
+    rgb.classList.toggle('hidden', Math.hypot(pos.x - GATE_RAID_W4.x, pos.z - GATE_RAID_W4.z) > 3.4 || wingMode || flyBird >= 0 || ride || balloonRide || bathing || craneOpen);
+    // v6.00: 力の泉 (攻撃バフ +0.5) は冒険の湧き水と同じ drinkBtn / drinkCdUntil を使い回す
+    const db4 = $('drinkBtn');
+    const nearSpring4 = Math.hypot(pos.x - SPRING4.x, pos.z - SPRING4.z) < 2.2;
+    const drinkLeft4 = Math.ceil((drinkCdUntil - Date.now()) / 1000);
+    db4.textContent = drinkLeft4 > 0 ? '💧 力の泉（あと' + drinkLeft4 + '秒）' : '💧 力の泉を飲む';
+    db4.classList.toggle('hidden', !nearSpring4 || wingMode || flyBird >= 0);
+    updateRaidButtons();
   } else if (!inW2()) {
     gb.textContent = '🌀 ゲートに入る';
     gb.classList.toggle('hidden', Math.hypot(pos.x - GATE_TOWN.x, pos.z - GATE_TOWN.z) > 3.2 || wingMode || flyBird >= 0 || ride || balloonRide || bathing || craneOpen);
+    const rgb2 = $('raidGateBtn');   // v6.00: レイドゲート (山の西のふもと)。入場は全員OK (解放チェックなし)
+    rgb2.textContent = '🌀 レイドゲートに入る';
+    rgb2.classList.toggle('hidden', Math.hypot(pos.x - GATE_RAID_TOWN.x, pos.z - GATE_RAID_TOWN.z) > 3.2 || wingMode || flyBird >= 0 || ride || balloonRide || bathing || craneOpen);
+    $('raidBtns').classList.add('hidden'); $('raidHud').classList.add('hidden'); $('raidCharge').classList.add('hidden');
     const pb2 = $('parBtn');   // v5.68: 楽園ゲート。v5.73: 町の南端へ移設
     pb2.textContent = (PARADISE_OPEN || (me && me.isHost)) ? '🏝 楽園へ行く' : '🏝 楽園ゲート（まだ開いてない）';   // v5.69: 閉じている間はその旨を表示。v5.70: 店主には通常の「楽園へ行く」を出す
     pb2.classList.toggle('hidden', Math.hypot(pos.x - GATE_PAR_TOWN.x, pos.z - GATE_PAR_TOWN.z) > 3.2 || wingMode || flyBird >= 0 || ride || balloonRide || bathing || craneOpen);
@@ -4500,6 +4593,7 @@ setInterval(() => {
   } else {
     gb.textContent = '🌀 町へもどる';
     gb.classList.toggle('hidden', Math.hypot(pos.x - GATE_W2.x, pos.z - GATE_W2.z) > 3.4 || wingMode || flyBird >= 0 || bossFight || quizOpen);
+    $('raidGateBtn').classList.add('hidden'); $('raidBtns').classList.add('hidden'); $('raidHud').classList.add('hidden'); $('raidCharge').classList.add('hidden');   // v6.00: レイドのボタンも隠す
     $('parBtn').classList.add('hidden'); $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden'); $('juiceBtn').classList.add('hidden'); $('crabBtn').classList.add('hidden'); $('scopeBtn').classList.add('hidden'); $('slideBtn').classList.add('hidden'); $('golfBtn').classList.add('hidden'); $('golfPanel').classList.add('hidden'); $('golfPower').classList.add('hidden'); $('basketBtn').classList.add('hidden'); $('goatBtn').classList.add('hidden'); $('basketPanel').classList.add('hidden'); $('basketPower').classList.add('hidden');   // v5.68
     const mb = $('mazeBtn');
     mb.textContent = inMaze() ? '🌀 迷宮から出る' : '🌀 迷宮に入る';
@@ -4639,6 +4733,542 @@ function exitBath() {
 }
 $('bathBtn').onclick = () => { if (bathing) exitBath(); else enterBath(); };
 
+// ---------------- v6.00: レイドボス (ワールド4) ----------------
+// 街の西・山の向こうの谷にいる最強のボス。入場は全員OK (ポイント・解放条件なし)。
+// 全員で共有する1体を、パンチ (射程4m・連打) / ビーム (射程14m・2秒長押しチャージ) /
+// ミサイル (射程30m・残弾5、ゲート脇の補充箱で回復) で倒し、最深部のお姫様を救う。
+// 状態 (HP・前進位置・復活時刻・お姫様の居場所) はサーバーが持ち、/api/players の
+// raid で全員へ配られる。攻撃は POST /api/raid/attack でサーバーが heartbeat の位置を
+// 使って射程・クールダウン・残弾を検証する (断られたらサーバーの理由をトーストで見せる)。
+// エリアはクライアントの部品だけで作る (GLBなし)。翼は飛べるが高度は地面+6mまでで、
+// ボスの攻撃は水平距離で届くので、空へ逃げても当たる。
+const GATE_RAID_TOWN = { x: -60.5, z: 0 };   // 町側ゲート (山の西のふもと)
+const GATE_RAID_W4 = { x: -596, z: 0 };      // ワールド4側ゲート (谷の東の端)
+const RAID_ARRIVE = { x: -593, z: 0 };       // ワールド4の到着点 (ゲートのすぐ内側)
+const RAID_RETURN = { x: -58.8, z: 0 };      // 街へ戻る / 吹き飛ばされた時の到着点 (町側ゲートの東)
+const RAID_BOSS_HOME = { x: -656, z: 0 };    // ボスの初期位置 (最深部側)
+const RAID_CAGE = { x: -664, z: 0 };         // お姫様の檻 (最深部)
+const RAID_CRATE_C = { x: -598, z: 6 };      // ミサイル補充箱
+const SPRING4 = { x: -597, z: -7 };          // 力の泉 (攻撃バフ。冒険の湧き水と同じ /api/adv/drink を使う)
+const RAID_RANGE_C = { punch: 4, beam: 14, missile: 30 };   // ボタンの出し分け用 (検証はサーバー側が正)
+const RAID_BEAM_CHARGE_MS = 2000;           // ビームのチャージ時間
+let raidState = null;          // サーバーの raid (最新の /api/players から)
+let raidSelf = null;           // サーバーの raidSelf (自分のハート・残弾)
+let raidBossX = RAID_BOSS_HOME.x;   // 描画用のボス位置 (サーバーの値へなめらかに寄せる)
+let raidHandledBlown = 0, raidHandledWipe = 0;
+let raidBeamCharge = 0;        // ビームのチャージ開始時刻 (0 = チャージしていない)
+let raidBossGroup = null, raidBossMats = [], raidBossFlash = 0, raidBossArmL = null, raidBossArmR = null;
+let raidPrincess = null;
+let raidTeleRing = null;
+const raidGateMats = [];       // レイドゲートのグロー (両側分。renderLoop で脈動)
+const raidFxItems = [];        // 演出オブジェクト {obj, t0, dur, from, to, kind}
+const raidFxSeen = new Set();  // ポールで同じ fx を二重に再生しないため
+let raidImpactAt = -10000;     // v6.01: ボスの全体攻撃が着弾した時刻 (fx 'bossatk' で記録)
+let raidHitAt = -10000;        // v6.01: 自分がボスの攻撃でハートを失った時刻 (被弾の赤パルス用)
+let raidTeleAmp = 0;           // v6.01: 予告中の地鳴りの強さ (なめらかに追随)
+let raidVinOp = 0;             // v6.01: 赤ビネットに最後に書いた opacity (無駄な style 書き込みを避ける)
+let raidRumble = null;         // v6.02: 予告中の地鳴り音 {src, ng, o, og} (鳴っている間だけ持つ)
+let raidSndImpactSeen = -10000; // v6.02: 着弾音を鳴らした最後の raidImpactAt (二重に鳴らさないため)
+let raidSndHitSeen = -10000;    // v6.02: 被弾音を鳴らした最後の raidHitAt
+
+function buildRaidGateAt(x, z) {   // レイドゲートの小物 (両側共通)。濃い石 + 赤いグロー
+  const g = new THREE.Group();
+  const stone = new THREE.MeshStandardMaterial({ color: 0x5a525e, roughness: 0.95 });
+  const stoneD = new THREE.MeshStandardMaterial({ color: 0x3c3642, roughness: 0.95 });
+  const glowMat = new THREE.MeshStandardMaterial({ color: 0xff9a7a, emissive: 0xff4a2a, emissiveIntensity: 2.0, roughness: 0.4, transparent: true, opacity: 0.9 });
+  const bx = (w, h, d, m, px, py, pz) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(px, py, pz); g.add(o); return o; };
+  for (const sz of [-2.3, 2.3]) {
+    bx(1.1, 4.2, 1.1, stone, 0, 2.1, sz);
+    bx(1.5, 0.44, 1.5, stoneD, 0, 4.35, sz);
+  }
+  bx(1.3, 0.9, 5.9, stone, 0, 4.15, 0);
+  bx(1.0, 0.24, 4.4, stoneD, 0, 4.68, 0);
+  const glow = new THREE.Mesh(new THREE.SphereGeometry(1.05, 18, 14), glowMat);
+  glow.scale.set(0.18, 1.25, 0.55); glow.position.set(0, 2.3, 0); g.add(glow);
+  raidGateMats.push(glowMat);
+  bx(1.6, 0.12, 6.8, stoneD, 0, 0.06, 0);
+  g.position.set(x, 0, z);
+  scene.add(g);
+  return g;
+}
+function buildRaidGateTown() { buildRaidGateAt(GATE_RAID_TOWN.x, GATE_RAID_TOWN.z); }
+
+function buildWorld4() {
+  const grp = new THREE.Group();
+  const rock = new THREE.MeshStandardMaterial({ color: 0x6b6570, roughness: 1 });
+  const rockD = new THREE.MeshStandardMaterial({ color: 0x4c4653, roughness: 1 });
+  const groundMat = new THREE.MeshStandardMaterial({ color: 0x59614e, roughness: 1 });
+  const pathMat = new THREE.MeshStandardMaterial({ color: 0x8a7f6d, roughness: 1 });
+  const bx = (w, h, d, m, px, py, pz) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(px, py, pz); grp.add(o); return o; };
+  // 谷の床と中央の道
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(96, 40), groundMat);
+  floor.rotation.x = -Math.PI / 2; floor.position.set(-630, -0.02, 0); grp.add(floor);
+  const path = new THREE.Mesh(new THREE.PlaneGeometry(84, 5.4), pathMat);
+  path.rotation.x = -Math.PI / 2; path.position.set(-628, 0.0, 0); grp.add(path);
+  // 谷の両側の山 (見た目だけ。歩けるのは REGIONS の回廊だけ)
+  const coneAt = (px, pz, r, h, m) => { const o = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), m); o.position.set(px, h / 2 - 0.5, pz); grp.add(o); return o; };
+  for (const [px, pz, r, h] of [[-606, -21, 13, 15], [-624, -22, 16, 19], [-642, -21, 14, 16], [-660, -22, 17, 20], [-606, 21, 13, 15], [-624, 22, 16, 19], [-642, 21, 14, 16], [-660, 22, 17, 20], [-676, 0, 20, 24], [-676, -16, 15, 18], [-676, 16, 15, 18]]) coneAt(px, pz, r, h, (px + pz) % 2 ? rock : rockD);
+  // ワールド4側のゲート
+  buildRaidGateAt(GATE_RAID_W4.x, GATE_RAID_W4.z);
+  // ミサイル補充箱
+  const crateMat = new THREE.MeshStandardMaterial({ color: 0x8a6b42, roughness: 0.9 });
+  bx(1.2, 1.2, 1.2, crateMat, RAID_CRATE_C.x, 0.6, RAID_CRATE_C.z);
+  bx(0.8, 0.8, 0.8, crateMat, RAID_CRATE_C.x, 1.6, RAID_CRATE_C.z);
+  // 力の泉 (石組み + 光る水面)
+  const springMat = new THREE.MeshStandardMaterial({ color: 0x7fd4ff, emissive: 0x2a7fd4, emissiveIntensity: 0.8, roughness: 0.3 });
+  const water = new THREE.Mesh(new THREE.CircleGeometry(1.15, 20), springMat);
+  water.rotation.x = -Math.PI / 2; water.position.set(SPRING4.x, 0.06, SPRING4.z); grp.add(water);
+  for (let i = 0; i < 7; i++) {
+    const a = i / 7 * Math.PI * 2;
+    const st = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), rockD);
+    st.position.set(SPRING4.x + Math.cos(a) * 1.35, 0.12, SPRING4.z + Math.sin(a) * 1.35);
+    grp.add(st);
+  }
+  // お姫様の檻 (鉄格子)。東の真ん中が入口の隙間 (W4_BOXES と一致)
+  const barMat = new THREE.MeshStandardMaterial({ color: 0x2c2c34, roughness: 0.6, metalness: 0.6 });
+  const barGeo = new THREE.CylinderGeometry(0.045, 0.045, 2.2, 6);
+  const barAt = (px, pz) => { const o = new THREE.Mesh(barGeo, barMat); o.position.set(px, 1.1, pz); grp.add(o); };
+  for (let i = 0; i <= 4; i++) { barAt(-665.1, -1.2 + i * 0.6); }                        // 西
+  for (let i = 0; i <= 4; i++) { barAt(-665.1 + i * 0.6, -1.2); barAt(-665.1 + i * 0.6, 1.2); }   // 南北
+  for (const pz of [-1.2, -0.85, 0.85, 1.2]) barAt(-662.9, pz);                          // 東 (真ん中は隙間)
+  bx(2.8, 0.12, 2.8, barMat, -664, 2.26, 0);
+  scene.add(grp);
+  buildRaidBoss();
+  buildRaidPrincess();
+  // ボスの攻撃予告リング (半径10m)
+  raidTeleRing = new THREE.Mesh(new THREE.RingGeometry(9.55, 10, 48), new THREE.MeshBasicMaterial({ color: 0xff3524, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false }));
+  raidTeleRing.rotation.x = -Math.PI / 2;
+  raidTeleRing.position.y = 0.06;
+  raidTeleRing.visible = false;
+  scene.add(raidTeleRing);
+}
+function buildRaidBoss() {   // 最強の魔神 (部品のみ・約5.8m)。正面は +x (ゲート側)
+  const g = new THREE.Group();
+  const rock = new THREE.MeshStandardMaterial({ color: 0x4a4450, emissive: 0xff2a1a, emissiveIntensity: 0, roughness: 0.95 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x2e2a33, emissive: 0xff2a1a, emissiveIntensity: 0, roughness: 0.95 });
+  raidBossMats = [rock, dark];
+  const hornM = new THREE.MeshStandardMaterial({ color: 0xd8d2c4, roughness: 0.7 });
+  const coreM = new THREE.MeshStandardMaterial({ color: 0xff6a3c, emissive: 0xff3c1a, emissiveIntensity: 1.6, roughness: 0.4 });
+  const eyeM = new THREE.MeshStandardMaterial({ color: 0xffc93c, emissive: 0xff9d1c, emissiveIntensity: 2.0, roughness: 0.4 });
+  const bx = (w, h, d, m, px, py, pz) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(px, py, pz); g.add(o); return o; };
+  bx(0.95, 1.7, 0.95, dark, 0, 0.85, -0.85);   // 脚
+  bx(0.95, 1.7, 0.95, dark, 0, 0.85, 0.85);
+  bx(3.0, 2.5, 3.4, rock, 0, 2.95, 0);        // 胴体
+  bx(3.4, 0.7, 3.8, dark, 0, 4.35, 0);        // 肩
+  const core = new THREE.Mesh(new THREE.SphereGeometry(0.52, 14, 10), coreM);
+  core.scale.set(0.45, 1, 1); core.position.set(1.55, 3.0, 0); g.add(core);
+  raidBossCore = core;
+  const armGeo = new THREE.BoxGeometry(0.85, 2.6, 0.85);
+  raidBossArmL = new THREE.Group(); raidBossArmL.position.set(0, 4.3, -2.15);
+  const aL = new THREE.Mesh(armGeo, rock); aL.position.y = -1.2; raidBossArmL.add(aL);
+  const fL = new THREE.Mesh(new THREE.SphereGeometry(0.62, 10, 8), dark); fL.position.y = -2.6; raidBossArmL.add(fL);
+  g.add(raidBossArmL);
+  raidBossArmR = new THREE.Group(); raidBossArmR.position.set(0, 4.3, 2.15);
+  const aR = new THREE.Mesh(armGeo, rock); aR.position.y = -1.2; raidBossArmR.add(aR);
+  const fR = new THREE.Mesh(new THREE.SphereGeometry(0.62, 10, 8), dark); fR.position.y = -2.6; raidBossArmR.add(fR);
+  g.add(raidBossArmR);
+  bx(1.15, 1.05, 1.15, rock, 0, 5.15, 0);     // 頭
+  for (const s of [-1, 1]) {                  // 角
+    const horn = new THREE.Mesh(new THREE.ConeGeometry(0.20, 0.95, 8), hornM);
+    horn.position.set(-0.1, 5.95, s * 0.52); horn.rotation.z = 0.5; horn.rotation.x = s * -0.35;
+    g.add(horn);
+  }
+  bx(0.10, 0.16, 0.62, eyeM, 0.60, 5.28, 0);  // 目 (光る帯)
+  const label = makeNameSprite('最強の魔神', false);
+  label.scale.set(3.2, 0.94, 1); label.position.y = 6.9;
+  g.add(label);
+  g.position.set(RAID_BOSS_HOME.x, 0, RAID_BOSS_HOME.z);
+  scene.add(g);
+  raidBossGroup = g;
+}
+function buildRaidPrincess() {   // お姫様 (部品のみの小さい人形)。檻の中 ⇄ 街の散歩で使い回す
+  const g = new THREE.Group();
+  const dressM = new THREE.MeshStandardMaterial({ color: 0xff9ec4, roughness: 0.7 });
+  const skinM = new THREE.MeshStandardMaterial({ color: 0xffe3d0, roughness: 0.7 });
+  const hairM = new THREE.MeshStandardMaterial({ color: 0xffd76a, roughness: 0.65 });
+  const goldM = new THREE.MeshStandardMaterial({ color: 0xffc93c, emissive: 0xff9d1c, emissiveIntensity: 0.5, roughness: 0.4 });
+  const dress = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.95, 12), dressM); dress.position.y = 0.48; g.add(dress);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.21, 14, 10), skinM); head.position.y = 1.12; g.add(head);
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.225, 14, 10), hairM); hair.scale.set(1, 0.82, 1); hair.position.set(-0.03, 1.20, 0); g.add(hair);
+  const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.55, 0.34), hairM); hairBack.position.set(-0.16, 0.88, 0); g.add(hairBack);
+  const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.12, 8), goldM); crown.position.y = 1.36; g.add(crown);
+  for (let i = 0; i < 4; i++) {
+    const a = i / 4 * Math.PI * 2;
+    const spike = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.12, 6), goldM);
+    spike.position.set(Math.cos(a) * 0.12, 1.46, Math.sin(a) * 0.12); g.add(spike);
+  }
+  const label = makeNameSprite('お姫様', false);
+  label.scale.set(0.95, 0.28, 1); label.position.y = 1.62;
+  g.add(label);
+  g.position.set(RAID_CAGE.x, 0, RAID_CAGE.z);
+  scene.add(g);
+  raidPrincess = g;
+}
+
+function raidFmtDur(sec) {
+  sec = Math.max(0, sec | 0);
+  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+  return h > 0 ? h + '時間' + m + '分' : m > 0 ? m + '分' + s + '秒' : s + '秒';
+}
+function updateRaidHud() {
+  const hud = $('raidHud');
+  if (!inW4() || !raidState) { hud.classList.add('hidden'); return; }
+  hud.classList.remove('hidden');
+  $('raidBossHp').style.width = (raidState.hpFrac * 100).toFixed(1) + '%';
+  $('raidInfo').textContent = !raidState.alive ? 'ボス復活まで ' + raidFmtDur(raidState.respawnLeft)
+    : raidState.princess === 'town' ? 'お姫様は街にいるよ' : 'お姫様は最深部の檻の中';
+  const h = raidSelf && raidSelf.hearts !== null ? raidSelf.hearts : null;
+  $('raidHearts').textContent = h === null ? '' : '❤'.repeat(Math.max(0, h)) + '🤍'.repeat(Math.max(0, (raidSelf.maxHearts || h) - h)) + '　🚀×' + (raidSelf.ammo ?? 0);
+}
+function updateRaidButtons() {
+  const wrap = $('raidBtns');
+  if (!inW4() || !raidState) { wrap.classList.add('hidden'); return; }
+  const bx2 = raidState.bossX;
+  const d = Math.hypot(pos.x - bx2, pos.z - 0);
+  const alive = raidState.alive;
+  const showPunch = alive && d <= RAID_RANGE_C.punch + 0.5;
+  const showBeam = alive && d <= RAID_RANGE_C.beam + 0.5;
+  const showMis = alive && d <= RAID_RANGE_C.missile + 0.5;
+  const showRefill = !!(raidSelf && raidSelf.ammo !== null && raidSelf.ammo < 5 && Math.hypot(pos.x - RAID_CRATE_C.x, pos.z - RAID_CRATE_C.z) <= 2.5);
+  $('raidPunchBtn').classList.toggle('hidden', !showPunch);
+  const bb = $('raidBeamBtn');
+  bb.classList.toggle('hidden', !showBeam);
+  if (showBeam) {
+    const cd = raidSelf ? Math.ceil((raidSelf.beamCdLeft || 0) / 1000) : 0;
+    bb.textContent = raidBeamCharge ? '🔆 チャージ中…' : cd > 0 ? '🔆 ビーム（あと' + cd + '秒）' : '🔆 ビーム（長押し）';
+  }
+  const mb = $('raidMisBtn');
+  mb.classList.toggle('hidden', !showMis);
+  if (showMis) mb.textContent = '🚀 ミサイル（残り' + (raidSelf && raidSelf.ammo !== null ? raidSelf.ammo : 5) + '）';
+  $('raidRefillBtn').classList.toggle('hidden', !showRefill);
+  wrap.classList.toggle('hidden', !(showPunch || showBeam || showMis || showRefill));
+  updateRaidHud();
+}
+async function fireRaidAttack(kind) {
+  try {
+    const { status, data } = await apiAuth('/api/raid/attack', { kind });
+    if (data && data.raid) raidState = data.raid;
+    if (data && data.raidSelf) raidSelf = data.raidSelf;
+    if (status !== 200 || !data || !data.ok) { if (data && data.error) dollToast(data.error); return; }   // 断られたらサーバーの理由を見せる
+    if (data.added) ptsToast(data.added);   // 撃破した本人には +100pt のトースト
+    raidBossFlash = 1;
+    updateRaidButtons();
+  } catch (e) { dollToast('攻撃に失敗しました'); }
+}
+function blownBackToTown(msg) {
+  if (wingMode) endWingFlight();
+  raidBeamCharge = 0;
+  $('raidCharge').classList.add('hidden');
+  teleport(RAID_RETURN.x, RAID_RETURN.z, 0);
+  dollToast(msg);
+}
+function updateRaidFromPoll(raid, self) {
+  const prevAlive = raidState ? raidState.alive : null;
+  const prevHearts = raidSelf ? raidSelf.hearts : null;
+  raidState = raid; raidSelf = self;
+  if (raid.fx) for (const f of raid.fx) spawnRaidFx(f);
+  if (self && self.blownAt > raidHandledBlown) {
+    raidHandledBlown = self.blownAt;
+    if (inW4()) blownBackToTown('💨 吹き飛ばされた！街まで戻された');
+  }
+  if (raid.wipeAt > raidHandledWipe) {
+    raidHandledWipe = raid.wipeAt;
+    if (inW4()) blownBackToTown('💨 ボスに押し切られた！街まで吹き飛ばされた');
+  }
+  if (prevAlive === true && raid.alive === false && inW4()) {
+    dollToast('🎉 お姫様を救出した！');
+    apiAuth('/api/points/me', {}).then(({ data }) => { if (data) applyPoints(data.points, 0); }).catch(() => {});
+  }
+  if (self && prevHearts !== null && self.hearts !== null && self.hearts < prevHearts && inW4()) {
+    raidHitAt = performance.now();   // v6.01: 被弾したら赤ビネットをもう一段強く光らせる
+    dollToast('💥 ボスの攻撃をくらった！（残りハート' + self.hearts + '）');
+  }
+  if (inW4()) updateRaidButtons();
+  else $('raidHud').classList.add('hidden');
+}
+// ---------- レイドの演出 (全員が同じ fx を見る) ----------
+function raidStarMesh(size, color) {
+  const m = new THREE.Mesh(minionStarGeo(size, size * 0.45), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1 }));
+  return m;
+}
+function spawnRaidFx(f) {
+  const key = f.ts + ':' + f.f + ':' + f.k;
+  if (raidFxSeen.has(key)) return;
+  raidFxSeen.add(key);
+  if (raidFxSeen.size > 200) raidFxSeen.clear();
+  const now = performance.now();
+  const bp = new THREE.Vector3(raidBossX, 3.0, 0);
+  if (f.k === 'bossatk') {   // ボスの攻撃: 足元から赤い衝撃波
+    if (inW4()) raidImpactAt = now;   // v6.01: 着弾の瞬間 → 大地の揺れと赤フラッシュの起点 (エリア内にいる時だけ)
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.92, 1.0, 40), new THREE.MeshBasicMaterial({ color: 0xff3524, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(raidBossX, 0.08, 0);
+    scene.add(ring);
+    raidFxItems.push({ obj: ring, t0: now, dur: 550, kind: 'ring' });
+    return;
+  }
+  if (!raidState || !raidState.alive) return;
+  raidBossFlash = 1;   // 誰の攻撃でもボスが光る (当たった合図)
+  let sp = null;
+  if (me && f.f === me.loginId.toLowerCase()) sp = new THREE.Vector3(pos.x, (selfStandY || 0) + 1.0, pos.z);
+  else { const r = remotes.get(f.f); if (r) sp = new THREE.Vector3(r.cur.x, (r.ry || 0) + 1.0, r.cur.z); }
+  if (!sp) return;
+  if (f.k === 'punch') {   // 衝撃の星 (ボスの正面で弾ける)
+    const dir = bp.clone().sub(sp); dir.y = 0; dir.normalize();
+    const ip = bp.clone().addScaledVector(dir, -1.7); ip.y = 2.4;
+    const star = raidStarMesh(0.34, 0xffd75e);
+    star.position.copy(ip);
+    scene.add(star);
+    raidFxItems.push({ obj: star, t0: now, dur: 260, kind: 'star' });
+  } else if (f.k === 'beam') {   // ビーム: 撃った人からボスへの光の柱
+    const len = sp.distanceTo(bp);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, len, 6), new THREE.MeshBasicMaterial({ color: 0x9fd0ff, transparent: true, opacity: 0.9 }));
+    beam.position.copy(sp).lerp(bp, 0.5);
+    beam.lookAt(bp); beam.rotateX(Math.PI / 2);
+    scene.add(beam);
+    raidFxItems.push({ obj: beam, t0: now, dur: 160, kind: 'fade' });
+  } else if (f.k === 'missile') {   // ミサイル: 光の玉が飛んでいって弾ける
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), new THREE.MeshBasicMaterial({ color: 0xe0aaff }));
+    ball.position.copy(sp);
+    scene.add(ball);
+    raidFxItems.push({ obj: ball, t0: now, dur: 380, kind: 'missile', from: sp, to: bp.clone() });
+  }
+}
+function tickRaid(now, dt) {
+  // ボス: サーバーの位置へ寄せながら歩行の揺れと腕振り
+  if (raidBossGroup) {
+    const target = raidState ? raidState.bossX : RAID_BOSS_HOME.x;
+    raidBossX += (target - raidBossX) * Math.min(1, dt * 3);
+    const alive = !raidState || raidState.alive;
+    raidBossGroup.visible = alive;
+    if (alive) {
+      raidBossGroup.position.set(raidBossX, Math.abs(Math.sin(now * 0.0022)) * 0.10, 0);
+      const swing = Math.sin(now * 0.0022) * 0.16;
+      if (raidBossArmL) raidBossArmL.rotation.x = swing;
+      if (raidBossArmR) raidBossArmR.rotation.x = -swing;
+      raidBossFlash = Math.max(0, raidBossFlash - dt * 4);
+      for (const m of raidBossMats) m.emissiveIntensity = raidBossFlash * 0.55;
+      if (raidBossCore) raidBossCore.material.emissiveIntensity = 1.4 + Math.sin(now * 0.006) * 0.5 + raidBossFlash;
+    }
+  }
+  // 攻撃予告リング
+  if (raidTeleRing) {
+    const tele = raidState && raidState.alive && raidState.teleLeft >= 0;
+    raidTeleRing.visible = !!tele;
+    if (tele) {
+      raidTeleRing.position.x = raidBossX;
+      raidTeleRing.material.opacity = 0.28 + 0.22 * Math.sin(now * 0.025);
+    }
+  }
+  // お姫様: 檻の中 (囚われ) か、街の噴水の周りを散歩 (救出後)
+  if (raidPrincess) {
+    if (raidState && raidState.princess === 'town') {
+      const ang = now * 0.00019;
+      const px = -23.5 + Math.cos(ang) * 3.2, pz = 0.6 + Math.sin(ang) * 3.2;
+      raidPrincess.position.set(px, groundH(px, pz) + Math.abs(Math.sin(now * 0.005)) * 0.03, pz);
+      raidPrincess.rotation.y = -ang;   // 進む向き (接線方向) を向く
+    } else {
+      raidPrincess.position.set(RAID_CAGE.x, 0, RAID_CAGE.z);
+      raidPrincess.rotation.y = Math.sin(now * 0.0011) * 0.25;
+    }
+  }
+  // ビームのチャージ: 満タンで自動発射
+  if (raidBeamCharge) {
+    const t = (now - raidBeamCharge) / RAID_BEAM_CHARGE_MS;
+    $('raidChargeFill').style.width = Math.min(100, t * 100) + '%';
+    if (t >= 1) {
+      raidBeamCharge = 0;
+      $('raidCharge').classList.add('hidden');
+      fireRaidAttack('beam');
+    }
+  }
+  // 演出オブジェクトの寿命管理
+  for (let i = raidFxItems.length - 1; i >= 0; i--) {
+    const it = raidFxItems[i];
+    const t = (now - it.t0) / it.dur;
+    if (t >= 1) {
+      if (it.kind === 'missile') {   // 着弾で星が弾ける
+        const star = raidStarMesh(0.4, 0xe0aaff);
+        star.position.copy(it.to);
+        scene.add(star);
+        raidFxItems.push({ obj: star, t0: now, dur: 260, kind: 'star' });
+      }
+      scene.remove(it.obj);
+      raidFxItems.splice(i, 1);
+      continue;
+    }
+    if (it.kind === 'star') { it.obj.scale.setScalar(0.6 + t * 1.8); it.obj.material.opacity = 1 - t; it.obj.rotation.y = t * 4; }
+    else if (it.kind === 'ring') { it.obj.scale.setScalar(1 + t * 9.5); it.obj.material.opacity = 0.8 * (1 - t); }
+    else if (it.kind === 'fade') { it.obj.material.opacity = 0.9 * (1 - t); }
+    else if (it.kind === 'missile') { it.obj.position.lerpVectors(it.from, it.to, t); }
+  }
+  tickRaidAoE(now, dt);   // v6.01: 全体攻撃の演出 (大地の揺れ + 赤ビネット)
+}
+// v6.02: レイド全体攻撃の効果音 (WebAudio合成のみ、音声ファイルなし。ドアベル等と同じ共有 audioCtx を使う)。
+// 予告中は低い地鳴りが着弾に近づくほど膨らみ、着弾で重低音が鳴り、自分が被弾するとさらに重い一撃を重ねる。
+function raidEnsureCtx() {
+  audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+function raidRumbleStart() {
+  if (raidRumble) return;   // 予告1回につき開始は1回だけ (毎フレーム再起動しない)
+  try {
+    const ctx = raidEnsureCtx();
+    const t0 = ctx.currentTime;
+    // 地鳴り: ブラウンノイズ寄りのノイズをローパス + 低いサインのうなり。ループ再生して tickRaidAoE が音量を操る
+    const nb = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 1.6), ctx.sampleRate);
+    const nd = nb.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < nd.length; i++) { const w = Math.random() * 2 - 1; last = (last + 0.03 * w) / 1.03; nd[i] = last * 3.2; }
+    const src = ctx.createBufferSource(); src.buffer = nb; src.loop = true;
+    const nf = ctx.createBiquadFilter(); nf.type = 'lowpass'; nf.frequency.value = 220; nf.Q.value = 0.6;
+    const ng = ctx.createGain(); ng.gain.setValueAtTime(0.0001, t0);
+    src.connect(nf).connect(ng).connect(ctx.destination);
+    src.start(t0);
+    const o = ctx.createOscillator(), og = ctx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(46, t0);
+    og.gain.setValueAtTime(0.0001, t0);
+    o.connect(og).connect(ctx.destination);
+    o.start(t0);
+    raidRumble = { src, ng, o, og };
+  } catch (e) { raidRumble = null; }
+}
+function raidRumbleSet(p) {   // p: 予告の進み具合 0→1。着弾が近いほど大きく・少し高く
+  if (!raidRumble || !audioCtx) return;
+  try {
+    const t = audioCtx.currentTime;
+    raidRumble.ng.gain.setTargetAtTime(0.05 + 0.28 * p, t, 0.06);
+    raidRumble.og.gain.setTargetAtTime(0.04 + 0.12 * p, t, 0.06);
+    raidRumble.o.frequency.setTargetAtTime(46 + 14 * p, t, 0.1);
+  } catch (e) {}
+}
+function raidRumbleStop() {
+  if (!raidRumble) return;
+  const r = raidRumble; raidRumble = null;
+  try {
+    const t = audioCtx.currentTime;
+    r.ng.gain.cancelScheduledValues(t); r.ng.gain.setTargetAtTime(0.0001, t, 0.04);
+    r.og.gain.cancelScheduledValues(t); r.og.gain.setTargetAtTime(0.0001, t, 0.04);
+    r.src.stop(t + 0.25); r.o.stop(t + 0.25);
+  } catch (e) {}
+}
+function raidBoomSound(heavy) {   // 着弾のドーン: サインの pitch 落下 + ノイズの破裂。heavy=true は被弾時 (サブのうなりを重ねて一段重く)
+  try {
+    const ctx = raidEnsureCtx();
+    const t0 = ctx.currentTime;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(120, t0);
+    o.frequency.exponentialRampToValueAtTime(34, t0 + 0.42);
+    g.gain.setValueAtTime(heavy ? 0.55 : 0.42, t0);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.55);
+    o.connect(g).connect(ctx.destination);
+    o.start(t0); o.stop(t0 + 0.6);
+    // スマホのスピーカーでも聞こえる中域の芯 (~200Hz から落ちる三角波)
+    const o2 = ctx.createOscillator(), g2 = ctx.createGain();
+    o2.type = 'triangle';
+    o2.frequency.setValueAtTime(210, t0);
+    o2.frequency.exponentialRampToValueAtTime(70, t0 + 0.18);
+    g2.gain.setValueAtTime(heavy ? 0.20 : 0.14, t0);
+    g2.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.22);
+    o2.connect(g2).connect(ctx.destination);
+    o2.start(t0); o2.stop(t0 + 0.25);
+    // 破裂のノイズ (ローパスで重く)
+    const nb = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.3), ctx.sampleRate);
+    const nd = nb.getChannelData(0);
+    for (let i = 0; i < nd.length; i++) nd[i] = (Math.random() * 2 - 1) * (1 - i / nd.length);
+    const ns = ctx.createBufferSource(); ns.buffer = nb;
+    const nf = ctx.createBiquadFilter(); nf.type = 'lowpass'; nf.frequency.value = 700;
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(heavy ? 0.34 : 0.26, t0);
+    ng.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.3);
+    ns.connect(nf).connect(ng).connect(ctx.destination);
+    ns.start(t0);
+    if (heavy) {   // 被弾: もう一段低いサブのうなりを重ねる
+      const o3 = ctx.createOscillator(), g3 = ctx.createGain();
+      o3.type = 'sine';
+      o3.frequency.setValueAtTime(72, t0);
+      o3.frequency.exponentialRampToValueAtTime(30, t0 + 0.5);
+      g3.gain.setValueAtTime(0.40, t0);
+      g3.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.6);
+      o3.connect(g3).connect(ctx.destination);
+      o3.start(t0); o3.stop(t0 + 0.65);
+    }
+  } catch (e) {}
+}
+// v6.01: ボスの全体攻撃の演出。予告中は大地が地鳴りし、着弾で強く揺れて視界の縁が赤く光る。
+// 自分が被弾したら赤をもう一段強くする。カメラは renderLoop が毎フレーム組み直すので、
+// ここで足すオフセットはそのフレーム限り (蓄積しない)。望遠鏡 (scopeMode) と滑走 (sliding) の
+// カメラには触らない。揺れの対象はワールド4内だけ。ビネットは #raidVignette の opacity だけを動かす。
+function tickRaidAoE(now, dt) {
+  const vin = $('raidVignette');
+  const inArea = inW4();
+  let vinTarget = 0;
+  // 予告中 (raidState.teleLeft = 着弾までの残りms): 近づくほど地鳴りが強くなり、縁がゆっくり脈打つ
+  let targetAmp = 0;
+  if (inArea && raidState && raidState.alive && raidState.teleLeft >= 0) {
+    const p = Math.min(1, Math.max(0, 1 - raidState.teleLeft / 1000));
+    targetAmp = 0.012 + 0.045 * p;
+    vinTarget = Math.max(vinTarget, (0.10 + 0.26 * p) * (0.72 + 0.28 * Math.sin(now * 0.006)));
+  }
+  raidTeleAmp += (targetAmp - raidTeleAmp) * Math.min(1, dt * 12);
+  if (!targetAmp && raidTeleAmp < 0.001) raidTeleAmp = 0;
+  let shakeAmp = raidTeleAmp;
+  // 着弾 (fx 'bossatk' で raidImpactAt を記録): 強い揺れが約0.45秒で減衰 + 赤フラッシュ
+  const ageI = (now - raidImpactAt) / 1000;
+  if (ageI >= 0 && ageI < 0.45) { const d = 1 - ageI / 0.45; shakeAmp += 0.13 * d * d; vinTarget = Math.max(vinTarget, 0.72 * d); }
+  // 被弾 (ハート減少で raidHitAt を記録): もう一段強い赤パルス + 小さな揺れ
+  const ageH = (now - raidHitAt) / 1000;
+  if (ageH >= 0 && ageH < 0.7) { const d = 1 - ageH / 0.7; vinTarget = Math.max(vinTarget, 0.88 * d); shakeAmp += 0.04 * d * d; }
+  const op = Math.min(0.9, Math.max(0, vinTarget));
+  if (Math.abs(op - raidVinOp) > 0.01 || (op === 0 && raidVinOp !== 0)) { vin.style.opacity = op.toFixed(3); raidVinOp = op; }
+  if (inArea && !scopeMode && !sliding && shakeAmp > 0.001) {
+    camera.position.x += (Math.sin(now * 0.091) + 0.6 * Math.sin(now * 0.157 + 1.3)) * shakeAmp * 0.62;
+    camera.position.y += (Math.sin(now * 0.113 + 2.1) + 0.6 * Math.sin(now * 0.061 + 0.4)) * shakeAmp * 0.45;
+    camera.position.z += Math.sin(now * 0.083 + 4.2) * shakeAmp * 0.62;
+  }
+  // v6.02: 効果音も演出に合わせる。予告中は地鳴り (着弾が近いほど大きい)、着弾で重低音、被弾はさらに重く。
+  // raidImpactAt / raidHitAt の変化を1回だけ拾うので、ポールのたびに鳴り直したりはしない。
+  if (inArea && raidState && raidState.alive && raidState.teleLeft >= 0) {
+    raidRumbleStart();
+    raidRumbleSet(Math.min(1, Math.max(0, 1 - raidState.teleLeft / 1000)));
+  } else raidRumbleStop();
+  const newImpact = raidImpactAt !== raidSndImpactSeen;
+  const newHit = raidHitAt !== raidSndHitSeen;
+  if (newImpact) raidSndImpactSeen = raidImpactAt;
+  if (newHit) raidSndHitSeen = raidHitAt;
+  if (inArea && raidHitAt > 0 && newHit) { raidRumbleStop(); raidBoomSound(true); }
+  else if (inArea && raidImpactAt > 0 && newImpact) { raidRumbleStop(); raidBoomSound(false); }
+}
+$('raidGateBtn').onclick = () => {
+  raidBeamCancel();
+  if (inW4()) { if (wingMode) endWingFlight(); teleport(RAID_RETURN.x, RAID_RETURN.z, 0); }
+  else teleport(RAID_ARRIVE.x, RAID_ARRIVE.z, 0);   // 入場は全員OK (解放チェックは一切しない)
+};
+$('raidPunchBtn').addEventListener('pointerdown', e => { e.preventDefault(); fireRaidAttack('punch'); });
+$('raidMisBtn').addEventListener('pointerdown', e => { e.preventDefault(); fireRaidAttack('missile'); });
+$('raidBeamBtn').addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (raidSelf && (raidSelf.beamCdLeft || 0) > 0) { dollToast('ビームはあと' + Math.ceil(raidSelf.beamCdLeft / 1000) + '秒で撃てる'); return; }
+  raidBeamCharge = performance.now();
+  $('raidCharge').classList.remove('hidden');
+  $('raidChargeFill').style.width = '0%';
+  updateRaidButtons();
+});
+const raidBeamCancel = () => { if (raidBeamCharge) { raidBeamCharge = 0; $('raidCharge').classList.add('hidden'); updateRaidButtons(); } };
+$('raidBeamBtn').addEventListener('pointerup', raidBeamCancel);
+$('raidBeamBtn').addEventListener('pointerleave', raidBeamCancel);
+$('raidRefillBtn').onclick = async () => {
+  try {
+    const { status, data } = await apiAuth('/api/raid/refill', {});
+    if (data && data.raidSelf) raidSelf = data.raidSelf;
+    if (status !== 200 || !data || !data.ok) { if (data && data.error) dollToast(data.error); return; }   // 断られたらサーバーの理由を見せる
+    dollToast('🚀 ミサイルを補充した（残り' + (raidSelf ? raidSelf.ammo : 5) + '）');
+    updateRaidButtons();
+  } catch (e) { dollToast('補充に失敗しました'); }
+};
+
 // ---------- 翼 (v5.33): 1000ptのごほうび。解放された人だけ、どこからでも飛べる ----------
 let wingMode = false, wingPhase = '', wAlt = 0, wY = 0, wUpT = 0, wPush = false;   // v5.61: wY が飛行中の絶対高度 (足元の世界Y)。wAlt は今いる場所の「立てる面」からの clearance (衝突スキップ判定用に毎フレーム再計算)。wUpT は離陸の目標高度、wPush は地形の床に押し上げられている最中か。高さは rideY に載せて全員へ中継する
 const wingInput = { u: false, d: false };
@@ -4678,7 +5308,7 @@ function updateWings(dt) {
       if (wY <= surf + 0.02) { selfStandY = surf; if (surf >= 6.9 && pos.x >= 624 && pos.x <= 656 && pos.z >= -44 && pos.z <= -6) onPlateau = true; endWingFlight(); rideY = 0; return; }   // 下降入力で面に着いたら着陸 (v5.63: 'down' 側と同じく着いた面を確定させる)
     } else {
       const minY = surf + 0.6;                 // 地形の床: これより下には行かない
-      const maxY = minY + 15;                  // 高さ上限は床から15m (上昇を止めるだけ。下へは引っ張らない)
+      const maxY = minY + (pos.x < -300 ? 6 : 15);   // 高さ上限は床から15m (上昇を止めるだけ。下へは引っ張らない)。v6.00: レイドエリアでは低くしか飛べない (ボスの攻撃は水平距離で届くので、空に逃げても当たる)
       if (wY < minY) wPush = true;             // 床に触れたら押し上げ開始
       let dy = cl * 3.0 * dt;
       if (wPush) dy = Math.max(dy, Math.min(3.0 * dt, surf + 1.3 - wY));   // 上昇速度の上限は入力分と合わせて 3.0m/s
