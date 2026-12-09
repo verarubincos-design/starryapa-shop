@@ -129,6 +129,7 @@
   #raidBossHpWrap { height: 12px; background: rgba(0,0,0,0.55); border: 1px solid rgba(255,255,255,0.4); border-radius: 6px; overflow: hidden; margin-bottom: 4px; }
   #raidBossHp { height: 100%; width: 100%; background: linear-gradient(90deg, #ff5f45, #ff9d45); transition: width 0.25s; }
   #raidHud .rsub { display: flex; justify-content: space-between; gap: 8px; }
+  #raidHearts { font-size: 17px; letter-spacing: 2px; }
   #raidVignette { position: fixed; inset: 0; z-index: 15; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, rgba(255,30,10,0) 52%, rgba(255,40,20,0.28) 78%, rgba(190,10,5,0.62) 100%); }
   #golfPower { position: fixed; left: 50%; transform: translateX(-50%); bottom: 118px; z-index: 17; width: 180px; height: 10px; background: rgba(0,0,0,0.5); border: 1px solid rgba(255,255,255,0.55); border-radius: 5px; overflow: hidden; }
   #golfPowerFill { height: 100%; width: 0%; background: linear-gradient(90deg, #7dd87d, #ffd94d, #ff7d4d); }
@@ -197,7 +198,7 @@
 <div id="authScreen" class="screen">
   <div class="card">
     <h1>StarryApa</h1>
-    <div class="sub">みんなで歩ける小さなお店（v6.03）</div>
+    <div class="sub">みんなで歩ける小さなお店（v6.05）</div>
     <div class="tabs">
       <button id="tabLogin" class="active">ログイン</button>
       <button id="tabRegister">新規登録</button>
@@ -4127,8 +4128,8 @@ function stopRoomLoops() {
 const bgmEl = $('bgm');
 let musicOn = false;
 // v5.68: エリアごとに BGM を切り替える (街 = 通常版 / 冒険ワールド = 星空パッド版 / 楽園島 = ハープ版)
-const BGM_TRACKS = { town: 'assets/starry_waltz.mp3', w2: 'assets/starry_waltz_hoshizora_pad.mp3', w3: 'assets/starry_waltz_harp.mp3' };
-function bgmTrackFor(x, z) { if (z > 300) return BGM_TRACKS.w3; if (x > 300) return BGM_TRACKS.w2; if (x < -300) return BGM_TRACKS.w2; return BGM_TRACKS.town; }   // v6.00: レイドエリアは冒険と同じ星空パッド版
+const BGM_TRACKS = { town: 'assets/starry_waltz.mp3', w2: 'assets/starry_waltz_hoshizora_pad.mp3', w3: 'assets/starry_waltz_harp.mp3', w4: 'assets/starry_waltz_raid.mp3' };
+function bgmTrackFor(x, z) { if (z > 300) return BGM_TRACKS.w3; if (x > 300) return BGM_TRACKS.w2; if (x < -300) return BGM_TRACKS.w4; return BGM_TRACKS.town; }   // v6.04: レイドエリアは専用の戦闘アレンジ版 (v6.00〜v6.03 は冒険と同じ星空パッド版)
 let bgmCur = BGM_TRACKS.town;
 function syncBgmArea() {   // テレポートでエリアが変わった時だけ呼ばれる (毎フレームは呼ばない)。OFF の間は曲だけ合わせておき、ON にした時に今のエリアの曲が流れる
   const t = bgmTrackFor(pos.x, pos.z);
@@ -4918,7 +4919,7 @@ function updateRaidHud() {
   $('raidInfo').textContent = !raidState.alive ? 'ボス復活まで ' + raidFmtDur(raidState.respawnLeft)
     : raidState.princess === 'town' ? 'お姫様は街にいるよ' : 'お姫様は最深部の檻の中';
   const h = raidSelf && raidSelf.hearts !== null ? raidSelf.hearts : null;
-  $('raidHearts').textContent = h === null ? '' : '❤'.repeat(Math.max(0, h)) + '🤍'.repeat(Math.max(0, (raidSelf.maxHearts || h) - h)) + '　🚀×' + (raidSelf.ammo ?? 0);
+  $('raidHearts').textContent = h === null ? '' : '❤️'.repeat(Math.max(0, h)) + '🖤'.repeat(Math.max(0, (raidSelf.maxHearts || h) - h)) + '　🚀×' + (raidSelf.ammo ?? 0);
 }
 function updateRaidButtons() {
   const wrap = $('raidBtns');
