@@ -197,7 +197,7 @@
 <div id="authScreen" class="screen">
   <div class="card">
     <h1>StarryApa</h1>
-    <div class="sub">みんなで歩ける小さなお店（v6.02）</div>
+    <div class="sub">みんなで歩ける小さなお店（v6.03）</div>
     <div class="tabs">
       <button id="tabLogin" class="active">ログイン</button>
       <button id="tabRegister">新規登録</button>
@@ -4757,7 +4757,7 @@ let raidSelf = null;           // サーバーの raidSelf (自分のハート�
 let raidBossX = RAID_BOSS_HOME.x;   // 描画用のボス位置 (サーバーの値へなめらかに寄せる)
 let raidHandledBlown = 0, raidHandledWipe = 0;
 let raidBeamCharge = 0;        // ビームのチャージ開始時刻 (0 = チャージしていない)
-let raidBossGroup = null, raidBossMats = [], raidBossFlash = 0, raidBossArmL = null, raidBossArmR = null;
+let raidBossGroup = null, raidBossMats = [], raidBossFlash = 0, raidBossArmL = null, raidBossArmR = null, raidBossCore = null;   // v6.03: raidBossCore の宣言漏れを修正 (未宣言代入で initRoom が例外→入室画面へ逆戻りしていた)
 let raidPrincess = null;
 let raidTeleRing = null;
 const raidGateMats = [];       // レイドゲートのグロー (両側分。renderLoop で脈動)
