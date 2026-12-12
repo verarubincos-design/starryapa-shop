@@ -72,9 +72,10 @@
   #stick { position: fixed; left: 18px; bottom: 120px; z-index: 16; width: 104px; height: 104px; border-radius: 50%; background: rgba(255,255,255,0.16); border: 2px solid rgba(255,217,160,0.85); display: none; }
   #stickKnob { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; border-radius: 50%; background: rgba(255,217,160,0.85); transform: translate(-50%, -50%); }
   body.touch #stick { display: block; }
-  #dashBtn { position: fixed; right: 18px; bottom: 120px; z-index: 16; width: 76px; height: 76px; border-radius: 50%; background: rgba(255,255,255,0.16); border: 2px solid rgba(255,217,160,0.85); color: #fff; font-size: 13px; font-weight: bold; display: none; touch-action: none; user-select: none; -webkit-user-select: none; line-height: 1.3; }
+  #dashBtn { position: fixed; right: 18px; bottom: 120px; z-index: 16; width: 76px; height: 76px; border-radius: 50%; background: rgba(255,255,255,0.16); border: 2px solid rgba(255,217,160,0.85); color: #fff; font-size: 13px; font-weight: bold; display: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; line-height: 1.3; }
   body.touch #dashBtn { display: block; }
   #dashBtn.on { background: rgba(255,183,77,0.55); }
+  #dashBtn.auto { background: rgba(255,150,40,0.88); border-color: #fff3c4; box-shadow: 0 0 0 3px rgba(255,183,77,0.45), 0 0 18px rgba(255,183,77,0.75); }   /* v6.08: オートダッシュ中は強く光って「オート」表示 */
   body.touch #chatLog { bottom: 240px; max-height: 24vh; }
   #chatLog.compact { max-height: 11vh !important; opacity: .82; }   /* v5.45: チャット入力中はログを小さくしてゲーム画面を見えるままにする (スマホのキーボード+ログで埋もれる対策) */
   #errBox { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(10,6,8,0.9); padding: 20px; text-align: center; font-size: 14px; line-height: 1.9; }
@@ -200,7 +201,7 @@
 <div id="authScreen" class="screen">
   <div class="card">
     <h1>StarryApa</h1>
-    <div class="sub">みんなで歩ける小さなお店（v6.07）</div>
+    <div class="sub">みんなで歩ける小さなお店（v6.08）</div>
     <div class="tabs">
       <button id="tabLogin" class="active">ログイン</button>
       <button id="tabRegister">新規登録</button>
@@ -462,6 +463,7 @@ async function apiAuth(pathName, body) {
   return out;
 }
 function forceToAuth() {
+  resetAutoDash();   // v6.08: ログアウト/認証切れでオートダッシュを解除 (メモリだけの状態)
   stopRoomLoops();
   token = null; me = null;
   localStorage.removeItem(TOKEN_KEY);
@@ -1117,6 +1119,7 @@ async function initRoom() {
   buildWorld4();         // v6.00: レイドエリア一式 (クライアントの部品のみ・GLBなし)
   buildAthleticGateTown();   // v6.06: そらアスレチックゲート (v6.07: 遊園地の向こう=北側へ移設)
   buildWorld5();         // v6.06: そらアスレチック一式 (クライアントの部品のみ・GLBなし)
+  buildGateLabels();     // v6.08: 街側4ゲートの行き先看板 (冒険・楽園・レイド・アスレチック)
   roomReady = true;
 }
 
@@ -1149,6 +1152,39 @@ function makeNameSprite(name, isHost) {
   sp.renderOrder = 900;
   return sp;
 }
+
+// === v6.08 GATE LABELS BEGIN ===
+// v6.08: Veraの追加依頼「後各ゲートに『冒険』『楽園』『レイド』『アスレチック』って書いて」。
+// 街側4ゲートのアーチ上部に、行き先名の看板スプライトを置く。名前札と同じ CanvasTexture
+// 方式だが、遠くからでも目印になるよう大きな板に太字で書く。depthTest は通常通り有効に
+// して、建物や山の向こうから透けて見えることは避ける。衝突・ボタン判定には触らない。
+function makeGateLabel(text, gate, y) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 160;
+  const g = c.getContext('2d');
+  g.fillStyle = 'rgba(30,18,20,0.82)';
+  g.beginPath(); g.roundRect(8, 18, 496, 124, 28); g.fill();
+  g.lineWidth = 6; g.strokeStyle = 'rgba(255,217,160,0.95)'; g.stroke();
+  g.font = 'bold ' + (text.length >= 6 ? 72 : 88) + 'px sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.lineWidth = 10; g.strokeStyle = 'rgba(20,10,12,0.85)';
+  g.strokeText(text, 256, 82);
+  g.fillStyle = '#fff';
+  g.fillText(text, 256, 82);
+  const tex = new THREE.CanvasTexture(c);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
+  const w = text.length >= 6 ? 5.4 : 3.4;   // 「アスレチック」は横長に。2〜3文字は同じ板の大きさで統一
+  sp.scale.set(w, w * 160 / 512, 1);
+  sp.position.set(gate.x, y, gate.z);
+  sp.renderOrder = 20;
+  return sp;
+}
+function buildGateLabels() {
+  scene.add(makeGateLabel('冒険', GATE_TOWN, 5.55));
+  scene.add(makeGateLabel('楽園', GATE_PAR_TOWN, 5.55));
+  scene.add(makeGateLabel('レイド', GATE_RAID_TOWN, 5.55));
+  scene.add(makeGateLabel('アスレチック', GATE_ATH_TOWN, 6.35));   // 金の星 (中心5.35m) の上に置く
+}
+// === v6.08 GATE LABELS END ===
 
 function makeBubbleSprite(text) {
   const font = '34px sans-serif';
@@ -3291,32 +3327,132 @@ function updateCampfire(now) {   // 炎のゆらぎ (小さく穏やかに)
   campfire.glow.scale.set(1.9 * gk, 1.5 * gk, 1);
 }
 
+// === v6.08 AUTO DASH BEGIN ===
 const keys = {};
 let chatFocused = false;
 let craneOpen = false;   // v4.4: クレーンゲームのパネル表示中は移動しない
+// v5.19: ダッシュ (PCはShiftキー、スマホは💨ボタン。押している間は1.8倍速)。
+// v6.08: Veraの案「ダッシュボタン長押しでオートダッシュにすればいいのでは」(2026-12-13)。
+// そらアスレチック後半はダッシュが要るのに、スマホで💨を押しながら操舵とジャンプは
+// きついため、500ms長押しでオートダッシュを ON/OFF できるようにした。ON中は短い
+// タップでも OFF。PCは Shift 長押し/タップで同じ操作。状態はメモリだけ (再読み込みで
+// OFF に戻る) で、エリア移動では保持する。オートが効くのは歩行とジャンプの空中移動
+// だけで、翼飛行・泳ぎでは速度に足さない (手動ダッシュの従来挙動はそのまま)。
+const AUTO_DASH_MS = 500;
+let autoDash = false;
+let dashTouch = false;
+const dashPresses = { touch: null, shift: null };   // {id, wasAuto, longFired, timer}
+const shiftCodes = new Set();
+function syncDashBtn() {
+  const db = $('dashBtn');
+  db.classList.toggle('on', dashTouch);
+  db.classList.toggle('auto', autoDash);
+  db.innerHTML = autoDash ? '💨<br>オート' : '💨<br>ダッシュ';
+}
+function setAutoDash(on) {
+  if (autoDash === on) { syncDashBtn(); return; }
+  autoDash = on;
+  syncDashBtn();
+  dollToast(on ? '💨 オートダッシュ ON' : 'オートダッシュ OFF');
+}
+function resetAutoDash() {   // ログアウト/退室用。トーストは出さない
+  autoDash = false;
+  clearDashInputs();
+}
+function beginDashPress(kind, id) {
+  if (dashPresses[kind]) return false;
+  const press = { id, wasAuto: autoDash, longFired: false, timer: null };
+  press.timer = setTimeout(() => {
+    if (dashPresses[kind] !== press) return;
+    press.longFired = true;
+    setAutoDash(!autoDash);   // 長押しの瞬間に1回だけ切り替える (押し続けても再発火しない)
+  }, AUTO_DASH_MS);
+  dashPresses[kind] = press;
+  return true;
+}
+function clearDashPress(kind) {
+  const press = dashPresses[kind];
+  if (!press) return null;
+  clearTimeout(press.timer);
+  dashPresses[kind] = null;
+  return press;
+}
+function endDashPress(kind, id) {
+  const press = dashPresses[kind];
+  if (!press || press.id !== id) return;
+  clearDashPress(kind);
+  // ON中に短くタップして離したら OFF。長押しで既に切り替えた場合は離しても変えない
+  if (!press.longFired && press.wasAuto && autoDash) setAutoDash(false);
+}
+function cancelDashPress(kind, id) {   // キャンセル/フォーカス喪失ではタップ扱いにしない
+  const press = dashPresses[kind];
+  if (press && (id === undefined || press.id === id)) clearDashPress(kind);
+}
+function dashFactor() {
+  const manual = keys.ShiftLeft || keys.ShiftRight || dashTouch;
+  const auto = autoDash && !wingMode && !selfSwimming;
+  return (manual || auto) ? 1.8 : 1;
+}
 addEventListener('keydown', e => {
   if (chatFocused || craneOpen || quizOpen || bossFight) return;   // v5.45: クイズとボス戦の間も移動キーを止める
   keys[e.code] = true;
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+  if ((e.code === 'ShiftLeft' || e.code === 'ShiftRight') && !e.repeat) {
+    shiftCodes.add(e.code);
+    if (shiftCodes.size === 1) beginDashPress('shift', 'shift');   // 左右同時押しでも長押し判定は1つ
+  }
   if (e.code === 'Space' && !e.repeat && !wingMode) doJump();   // v6.06: Spaceでもジャンプ (飛行中は従来通り上昇)
 });
-addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('keyup', e => {
+  keys[e.code] = false;
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+    shiftCodes.delete(e.code);
+    if (shiftCodes.size === 0) {
+      if (chatFocused || craneOpen || quizOpen || bossFight) cancelDashPress('shift', 'shift');
+      else endDashPress('shift', 'shift');
+    }
+  }
+});
 // v5.28: キーを押したまま別アプリや通知に切り替わると keyup を取りこぼして勝手に動き続けるので、
-// フォーカスを失った瞬間に押下状態を全部クリアする (ポクテさんの「かってにうごく」対策)
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
-document.addEventListener('visibilitychange', () => { if (document.hidden) for (const k in keys) keys[k] = false; });
-
-// v5.19: ダッシュ (PCはShiftキー、スマホは💨ボタンを押している間だけ速く歩く)
-let dashTouch = false;
+// フォーカスを失った瞬間に押下状態を全部クリアする (ポクテさんの「かってにうごく」対策)。
+// v6.08: 長押し判定中のタイマーも畳む (戻ってきた時に勝手に切り替わらない)。
+function clearDashInputs() {
+  for (const k in keys) keys[k] = false;
+  shiftCodes.clear();
+  dashTouch = false;
+  cancelDashPress('touch');
+  cancelDashPress('shift');
+  syncDashBtn();
+}
+addEventListener('blur', clearDashInputs);
+document.addEventListener('visibilitychange', () => { if (document.hidden) clearDashInputs(); });
 {
   const db = $('dashBtn');
-  const dashOn = e => { e.preventDefault(); dashTouch = true; db.classList.add('on'); };
-  const dashOff = () => { dashTouch = false; db.classList.remove('on'); };
-  db.addEventListener('pointerdown', dashOn);
-  db.addEventListener('pointerup', dashOff);
-  db.addEventListener('pointercancel', dashOff);
-  db.addEventListener('pointerleave', dashOff);
+  db.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    if (!beginDashPress('touch', e.pointerId)) return;
+    dashTouch = true;
+    syncDashBtn();
+  });
+  db.addEventListener('pointerup', e => {
+    const press = dashPresses.touch;
+    if (!press || press.id !== e.pointerId) return;
+    dashTouch = false;
+    endDashPress('touch', e.pointerId);
+    syncDashBtn();
+  });
+  const dashCancel = e => {
+    const press = dashPresses.touch;
+    if (!press || press.id !== e.pointerId) return;
+    dashTouch = false;
+    cancelDashPress('touch', e.pointerId);
+    syncDashBtn();
+  };
+  db.addEventListener('pointercancel', dashCancel);
+  db.addEventListener('pointerleave', dashCancel);
+  syncDashBtn();
 }
+// === v6.08 AUTO DASH END ===
 
 // マウス視点 (ドラッグで見回す)
 let dragging = false, lastPX = 0, lastPY = 0;
@@ -3643,8 +3779,7 @@ function renderLoop() {
   const len = Math.hypot(mx, mz);
   if (len > 0.01 && camOrbit !== 0) { yaw += camOrbit; camOrbit = 0; }   // v5.35: 歩き始めたらカメラを後ろに戻す (向きが逆にならないように)
   if (len > 0.01) {
-    const dashing = keys.ShiftLeft || keys.ShiftRight || dashTouch;
-    const sp = 2.3 * (dashing ? 1.8 : 1) * (wingMode ? (me && me.wingUp ? 2.25 : 1.5) : 1) * dt / Math.max(1, len);   // v5.33: 翼の飛行中は少し速い。v6.06: グレードアップ済みはさらに1.5倍
+    const sp = 2.3 * dashFactor() * (wingMode ? (me && me.wingUp ? 2.25 : 1.5) : 1) * dt / Math.max(1, len);   // v5.33: 翼の飛行中は少し速い。v6.06: グレードアップ済みはさらに1.5倍。v6.08: dashFactor は手動/オートダッシュ (オートは翼飛行・泳ぎでは効かない)
     if (wingMode && wAlt > 1.2) {
       // v5.33: 高く飛んでいる間は柵や家具を越えられる (衝突判定なし)。町の範囲だけは守る (怪鳥と同じ円)
       let nx = pos.x + mx * sp, nz = pos.z + mz * sp;
@@ -4344,8 +4479,8 @@ $('doEnter').onclick = async () => {
   for (const el of ['room', 'count', 'topRight', 'chatLog', 'chatBar', 'emoteBar']) $(el).classList.remove('hidden');
   setupTouchControlsOnce();
   $('helpText').innerHTML = isTouch
-    ? '左下のスティックで移動、画面をドラッグで見回します。<br>右下の💨ボタンを押している間はダッシュ（速歩き）できます。<br>下の入力欄からチャット、右のボタンでエモートができます。<br>メニューの「視点」で一人称／三人称を切り替えられます（三人称だと自分の後ろ姿が見えます）。<br>牧場（銀の湯とポクテハウスの東）では、牛の乳搾りでポイントがもらえて、羊はもふもふできます。<br>お店とはに茶屋の間から小道を行くと、〈StarryHouse〉があります（2階にも上がれます）。<br>🪽 ポイント1000で翼がもらえます（店主が解放）。翼がある人は「とぶ」ボタンで空を飛べます（あがる／さがるボタン、PCはスペース／Cキー）。'
-    : 'ドラッグで見回す、WASD／矢印キーで移動。Shiftキーを押している間はダッシュ（速歩き）できます。<br>Enterキーでチャット入力、右のボタンでエモートができます。<br>メニューの「視点」で一人称／三人称を切り替えられます（三人称だと自分の後ろ姿が見えます）。<br>牧場（銀の湯とポクテハウスの東）では、牛の乳搾りでポイントがもらえて、羊はもふもふできます。<br>お店とはに茶屋の間から小道を行くと、〈StarryHouse〉があります（2階にも上がれます）。<br>🪽 ポイント1000で翼がもらえます（店主が解放）。翼がある人は「とぶ」ボタンで空を飛べます（あがる／さがるボタン、PCはスペース／Cキー）。';
+    ? '左下のスティックで移動、画面をドラッグで見回します。<br>右下の💨ボタンを押している間はダッシュ（速歩き）できます。💨を長押しするとオートダッシュになり、もう一度タップ（または長押し）で止まります。<br>下の入力欄からチャット、右のボタンでエモートができます。<br>メニューの「視点」で一人称／三人称を切り替えられます（三人称だと自分の後ろ姿が見えます）。<br>牧場（銀の湯とポクテハウスの東）では、牛の乳搾りでポイントがもらえて、羊はもふもふできます。<br>お店とはに茶屋の間から小道を行くと、〈StarryHouse〉があります（2階にも上がれます）。<br>🪽 ポイント1000で翼がもらえます（店主が解放）。翼がある人は「とぶ」ボタンで空を飛べます（あがる／さがるボタン、PCはスペース／Cキー）。'
+    : 'ドラッグで見回す、WASD／矢印キーで移動。Shiftキーを押している間はダッシュ（速歩き）できます。Shiftを長押しするとオートダッシュになり、Shiftをタップ（または長押し）で止まります。<br>Enterキーでチャット入力、右のボタンでエモートができます。<br>メニューの「視点」で一人称／三人称を切り替えられます（三人称だと自分の後ろ姿が見えます）。<br>牧場（銀の湯とポクテハウスの東）では、牛の乳搾りでポイントがもらえて、羊はもふもふできます。<br>お店とはに茶屋の間から小道を行くと、〈StarryHouse〉があります（2階にも上がれます）。<br>🪽 ポイント1000で翼がもらえます（店主が解放）。翼がある人は「とぶ」ボタンで空を飛べます（あがる／さがるボタン、PCはスペース／Cキー）。';
   $('helpCard').classList.remove('hidden');
   startRoomLoops();
   setMusic(true);
@@ -4357,6 +4492,7 @@ let touchSetupDone = false;
 function setupTouchControlsOnce() { if (!touchSetupDone) { setupTouchControls(); touchSetupDone = true; } }
 
 async function leaveRoom() {
+  resetAutoDash();   // v6.08: 退室でオートダッシュを解除 (再入室時はOFFから)
   if (scopeMode) exitScope();   // v5.83: 望遠鏡を覗いたまま退室しない (ビネットと画角を戻す)
   stopRoomLoops();
   setMusic(false);
