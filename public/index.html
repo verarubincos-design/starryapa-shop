@@ -116,6 +116,8 @@
   #juiceBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(214,120,32,0.94); color: #fff; border: 1px solid rgba(255,224,160,0.65); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
   #crabBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(216,84,58,0.94); color: #fff; border: 1px solid rgba(255,205,170,0.65); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
   #raidGateBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(110,40,50,0.94); color: #fff; border: 1px solid rgba(255,170,150,0.65); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
+  #athGateBtn { position: fixed; left: 50%; transform: translateX(-50%); bottom: 66px; z-index: 17; background: rgba(70,130,190,0.94); color: #fff; border: 1px solid rgba(190,230,255,0.7); border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: bold; }
+  #athFade { position: fixed; inset: 0; z-index: 30; background: #f4faff; opacity: 0; pointer-events: none; transition: opacity 0.28s; }
   #raidBtns { position: fixed; left: 50%; transform: translateX(-50%); bottom: 118px; z-index: 17; display: flex; gap: 8px; align-items: center; }
   #raidBtns button { color: #fff; border-radius: 10px; padding: 10px 14px; font-size: 14px; font-weight: bold; }
   #raidPunchBtn { background: rgba(190,110,30,0.94); border: 1px solid rgba(255,217,160,0.65); }
@@ -198,7 +200,7 @@
 <div id="authScreen" class="screen">
   <div class="card">
     <h1>StarryApa</h1>
-    <div class="sub">みんなで歩ける小さなお店（v6.05）</div>
+    <div class="sub">みんなで歩ける小さなお店（v6.06）</div>
     <div class="tabs">
       <button id="tabLogin" class="active">ログイン</button>
       <button id="tabRegister">新規登録</button>
@@ -303,6 +305,8 @@
 <button id="gateBtn" class="hidden">🌀 ゲートに入る</button>
 <button id="parBtn" class="hidden">🏝 楽園へ行く</button>
 <button id="raidGateBtn" class="hidden">🌀 レイドゲートに入る</button>
+<button id="athGateBtn" class="hidden">☁️ そらアスレチックへ</button>
+<div id="athFade"></div>
 <div id="raidBtns" class="hidden">
   <button id="raidPunchBtn" class="hidden">👊 パンチ</button>
   <button id="raidBeamBtn" class="hidden">🔆 ビーム</button>
@@ -660,7 +664,7 @@ async function loadAllPts() {
     const row = document.createElement('div');
     row.className = 'prow';
     const head = document.createElement('div');
-    head.textContent = r.name + ' ★' + r.points + (r.wings ? ' 🪽' : '') + (r.adv ? ' 🗺' : '') + (r.doll ? ' 🎁' : '') + (r.isHost ? '（店主）' : '');
+    head.textContent = r.name + ' ★' + r.points + (r.wings ? ' 🪽' : '') + (r.wingUp ? '✨' : '') + (r.adv ? ' 🗺' : '') + (r.doll ? ' 🎁' : '') + (r.isHost ? '（店主）' : '');
     row.appendChild(head);
     if (!r.isHost) {
       const ctl = document.createElement('div');
@@ -1111,6 +1115,8 @@ async function initRoom() {
   buildParadiseGateTown();   // v5.68: 楽園ゲート。v5.73: 公園の西から町の南端 (商店街の南の芝生) へ移設
   buildRaidGateTown();   // v6.00: レイドゲート (山の西のふもと)
   buildWorld4();         // v6.00: レイドエリア一式 (クライアントの部品のみ・GLBなし)
+  buildAthleticGateTown();   // v6.06: そらアスレチックゲート (遊園地の南入口の前)
+  buildWorld5();         // v6.06: そらアスレチック一式 (クライアントの部品のみ・GLBなし)
   roomReady = true;
 }
 
@@ -1258,9 +1264,9 @@ function createAvatar(p, isSelf = false) {
   const group = new THREE.Group();
   group.add(inner);
   // v5.33: 翼 (1000ptで解放された人だけ)。背中に白い翼を付け、はばたきは renderLoop で回す
-  let wingL = null, wingR = null;
+  let wingL = null, wingR = null, wingMat = null;
   if (p.wings) {
-    const wmat = new THREE.MeshStandardMaterial({ color: 0xf4f8ff, roughness: 0.9, side: THREE.DoubleSide });
+    const wmat = new THREE.MeshStandardMaterial({ color: p.wingUp ? 0xffd76a : 0xf4f8ff, emissive: p.wingUp ? 0xcc8800 : 0x000000, emissiveIntensity: 0.35, roughness: 0.9, side: THREE.DoubleSide });   // v6.06: グレードアップ済みは金色の羽
     const wshape = new THREE.Shape();
     wshape.moveTo(0, 0);
     wshape.quadraticCurveTo(0.30, 0.17, 0.62, 0.11);
@@ -1276,6 +1282,7 @@ function createAvatar(p, isSelf = false) {
     const ws = WING_SPEC[p.avatarType] || WING_SPEC.vera;   // v5.72: 付け根は人形ごとの背中 (頭から生やさない)
     wingR.position.set(ws[0], ws[1], ws[2]); wingR.rotation.x = -0.30;
     wingL.position.set(-ws[0], ws[1], ws[2]); wingL.rotation.x = -0.30;
+    wingMat = wmat;
     wingR.visible = wingL.visible = false;   // v5.34: 最初は隠す (出すのは飛行中だけ)
     group.add(wingR); group.add(wingL);
   }
@@ -1284,7 +1291,7 @@ function createAvatar(p, isSelf = false) {
   const arm = findArmParts(inner, p.avatarType);
   const armL = findArmPartsL(inner, p.avatarType);
   return {
-    group, inner, wingL, wingR, flapPh: Math.random() * 6.28, bubble: null, bubbleUntil: 0, playerName: p.name,
+    group, inner, wingL, wingR, wingMat, wingUp: !!p.wingUp, flapPh: Math.random() * 6.28, bubble: null, bubbleUntil: 0, playerName: p.name,
     bodyLen: (DOLL_SCALE[p.avatarType] || 1),   // v5.71: 正規化後の体の長さ (ハンモック寝姿勢の中央寄せに使う)
     cur: { x: p.x, z: p.z, yaw: p.yaw }, tgt: { x: p.x, z: p.z, yaw: p.yaw },
     armParts: arm.parts || [], armPivot: arm.pivot || null,
@@ -1642,6 +1649,8 @@ const BOXES = [ // [minX, maxX, minZ, maxZ] three.js座標
   [-39.4, -30.2, -31.5, -31.3],   // 北の柵 (v5.13: 一本に戻した)
   [-39.4, -34.6, -14.65, -14.45],  // 南の柵 (ゲートより西)
   [-31.9, -30.2, -14.65, -14.45],  // 南の柵 (ゲートより東)
+  [-37.65, -36.55, -13.15, -12.05],  // v6.06: そらアスレチックゲートの柱 (西)。遊園地入口の前のアーチ
+  [-33.05, -31.95, -13.15, -12.05],  // v6.06: 同 (東)。柱の間3.5mと両脇は通れる
   [-39.45, -39.25, -31.4, -14.6],  // 西の柵
   [-30.35, -30.15, -31.4, -14.6],  // 東の柵
   [-37.1, -32.5, -30.1, -27.1],    // 観覧車の台
@@ -1757,7 +1766,9 @@ const REGIONS = [
   // v6.00: レイドゲート前の通路 (山の地面の西端からゲート前まで。山の裾 (中心(-47,0) 半径12) の外なので高さ0)
   [-63.5, -59.5, -4.5, 4.5],
   // v6.00: レイドエリア (ワールド4)。谷の回廊 (高さは groundH の w4H が見る)
-  [-670, -590, -14, 14]
+  [-670, -590, -14, 14],
+  // v6.06: そらアスレチック (ワールド5)。足場の周りの空 (高さは w5Surf が見る)
+  [-16, 16, -616, -584]
 ];
 // v3.19: 地面の高さ。山 (中心(-47,0)・裾の半径12・頂上の半径3.5・高さ5.58) の上だけ高くなる
 const BOXES1F = [ // v5.9: 学校1階の仕切りと家具 (自分が1階にいる時だけ効く)
@@ -1922,6 +1933,14 @@ const W4_BOXES = [
 function groundHS(x, z, raw) {   // v5.61: raw=true の時は ±0.2 の段差リミッターを外す (飛行時の足元サーフェス計算用)
   // v5.9: 学校の中。階段は坂として登れる。階の判定は直前の高さ (階段からしか2階へ行けないので連続する)
   let h;
+  if (z < -300) {   // v6.06: そらアスレチック (ワールド5)。足場の高さは w5Surf 側で見るので、ここは雲海の基準0
+    h = 0;
+    if (!raw) {
+      if (h > selfStandY + 0.2) h = selfStandY + 0.2;
+      if (h < selfStandY - 0.2) h = selfStandY - 0.2;
+    }
+    return h;
+  }
   if (x < -300) {   // v6.00: レイドエリア (平らな谷。階の概念はないので groundH + 段差リミッター)
     h = groundH(x, z);
     if (!raw) {
@@ -1999,6 +2018,7 @@ function collideF(nx, nz, list) {
   return [fx, fz];
 }
 function groundH(x, z) {
+  if (z < -300) return 0;   // v6.06: そらアスレチック (ワールド5)。足場の高さは ry 中継で伝わる
   if (x < -300) return w4H(x + 600, z);   // v6.00: レイドエリア (ワールド4)
   if (z > 300) return w3H(x, z - 600);   // v5.68: 楽園島
   if (x > 300) {   // v5.42: 冒険ワールドのベースの高さ (山・吊り橋・峡谷だけ。迷宮/高原/デッキは groundHS 側)
@@ -2558,8 +2578,9 @@ let celebrated = false, tumble = null, noFlyToastAt = 0;
 function inW2() { return pos.x > 300; }
 function inW3() { return pos.z > 300; }   // v5.68: 楽園島にいるか
 function inW4() { return pos.x < -300; }   // v6.00: レイドエリア (ワールド4) にいるか
+function inW5() { return pos.z < -300; }   // v6.06: そらアスレチック (ワールド5) にいるか
 function inMaze() { return pos.x > 300 && selfStandY < -5; }
-function teleport(x, z, standY) { pos.x = x; pos.z = z; selfStandY = standY; syncBgmArea(); }   // v5.68: エリアが変わったら BGM も切り替える
+function teleport(x, z, standY) { pos.x = x; pos.z = z; selfStandY = standY; airborne = false; vy = 0; feetY = standY; syncBgmArea(); }   // v6.06: ジャンプ状態も畳む   // v5.68: エリアが変わったら BGM も切り替える
 async function loadWorld2() {
   if (world2Loaded || world2Loading || !w2Loader) return;
   world2Loading = true;
@@ -3275,6 +3296,7 @@ addEventListener('keydown', e => {
   if (chatFocused || craneOpen || quizOpen || bossFight) return;   // v5.45: クイズとボス戦の間も移動キーを止める
   keys[e.code] = true;
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+  if (e.code === 'Space' && !e.repeat && !wingMode) doJump();   // v6.06: Spaceでもジャンプ (飛行中は従来通り上昇)
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
 // v5.28: キーを押したまま別アプリや通知に切り替わると keyup を取りこぼして勝手に動き続けるので、
@@ -3456,6 +3478,10 @@ async function pollPlayers() {
       r.tgt.x = p.x; r.tgt.z = p.z; r.tgt.yaw = p.yaw; r.ry = p.ry || 0;
       syncRemoteMinion(r, p);   // v5.45
       r.lie = !!p.lie;   // v5.68: ハンモックで寝ているか
+      if (!!p.wingUp !== r.wingUp) {   // v6.06: 羽グレードアップの見た目を追随させる
+        r.wingUp = !!p.wingUp;
+        if (r.wingMat) { r.wingMat.color.setHex(r.wingUp ? 0xffd76a : 0xf4f8ff); r.wingMat.emissive.setHex(r.wingUp ? 0xcc8800 : 0x000000); }
+      }
     if (p.emote && p.emoteAt && p.emoteAt !== r.lastEmoteAt) {
         r.lastEmoteAt = p.emoteAt;
         restoreArm(r); // 前の「手をあげる」が途中でも腕を戻してから次へ
@@ -3616,7 +3642,7 @@ function renderLoop() {
   if (len > 0.01 && camOrbit !== 0) { yaw += camOrbit; camOrbit = 0; }   // v5.35: 歩き始めたらカメラを後ろに戻す (向きが逆にならないように)
   if (len > 0.01) {
     const dashing = keys.ShiftLeft || keys.ShiftRight || dashTouch;
-    const sp = 2.3 * (dashing ? 1.8 : 1) * (wingMode ? 1.5 : 1) * dt / Math.max(1, len);   // v5.33: 翼の飛行中は少し速い
+    const sp = 2.3 * (dashing ? 1.8 : 1) * (wingMode ? (me && me.wingUp ? 2.25 : 1.5) : 1) * dt / Math.max(1, len);   // v5.33: 翼の飛行中は少し速い。v6.06: グレードアップ済みはさらに1.5倍
     if (wingMode && wAlt > 1.2) {
       // v5.33: 高く飛んでいる間は柵や家具を越えられる (衝突判定なし)。町の範囲だけは守る (怪鳥と同じ円)
       let nx = pos.x + mx * sp, nz = pos.z + mz * sp;
@@ -3640,6 +3666,7 @@ function renderLoop() {
       if (inHouse(nx, nz)) [nx, nz] = collideF(nx, nz, selfStandY > 1.2 ? HOUSE_BOXES2F : HOUSE_BOXES1F);   // v5.22: StarryHouseの家具は階ごとに
       if (nz > 300) [nx, nz] = collideF(nx, nz, W3_BOXES);   // v5.68: 楽園島の障害物 (小屋・ヤシ・デッキの柵・島ゲートの柱)
       if (nx < -300) [nx, nz] = collideF(nx, nz, W4_BOXES);   // v6.00: レイドエリアの障害物 (ゲートの柱・補充箱・お姫様の檻)
+      if (nz < -300) [nx, nz] = collideF(nx, nz, W5_BOXES);   // v6.06: そらアスレチックの障害物 (戻りゲートの柱)
       if (nx > 300) {   // v5.42: 冒険ワールドの障害物 (迷宮の中とデッキの上は専用リスト)
         if (selfStandY < -5) [nx, nz] = collideF(nx, nz, MAZE_BOXES);
         else { [nx, nz] = collideF(nx, nz, W2_BOXES); if (!wingMode && !onMound) [nx, nz] = collideF(nx, nz, W2_BOXES_MOUND); if (!wingMode && !onPlateau && selfStandY <= 3.5) [nx, nz] = collideF(nx, nz, W2_BOXES_PLATEAU); if (selfStandY > 2) [nx, nz] = collideF(nx, nz, W2_BOXES_DECK); if (selfStandY > -1 && selfStandY < 3.5) { [nx, nz] = collideF(nx, nz, W2_BOXES_CAVE); [nx, nz] = collideTrialDoors(nx, nz); } }   // v5.45: 洞窟の試練の扉。v5.54: 土饅頭の箱は乗っている時と飛行中は外す。v5.63: 高原の地盤の箱は乗っている時・飛行中・屋根の高さにいる間は外す。洞窟の石の箱は洞窟の高さの時だけ
@@ -3697,6 +3724,8 @@ function renderLoop() {
       L.visible = (dx * dx + dz * dz) < 196;   // 14m以内だけ点灯
     }
   }
+  updateJump(dt);   // v6.06: 本物ジャンプ・落下・着地 (カメラとアバターの高さは feetY が正)
+  updateAthletic(dt, now);   // v6.06: そらアスレチックの判定と演出
   if (thirdPerson) {
     // v3.4.3: 三人称カメラ。自キャラの後ろ (視線方向の逆) に回り込んで後ろ姿を見る。
     // 三人称では視点演出 (跳ね・見下ろし) は付けない。人形の動き自体が見えるのが手応えになる
@@ -3739,7 +3768,7 @@ function renderLoop() {
     updateMoundLatch();   // v5.54: 土饅頭に乗っているかの保持
     updatePlateauLatch();   // v5.63: 滝の高原に乗っているかの保持
     updateCaveLatch();   // v5.63: 洞窟の中にいるかの保持 (屋根の上と洞窟の床の切り替え)
-    const myY = lying ? w3ClothY(lying.h, 0.5) : ghS + rideY;  // v3.19: 自分の足元の高さ (山の上ではカメラも一緒に上がる)。v4.6: 乗車中はデッキ分も。v5.68: ハンモックで寝ている時は布の高さ
+    const myY = lying ? w3ClothY(lying.h, 0.5) : feetY;   // v6.06: ジャンプ中もカメラが付いてくる  // v3.19: 自分の足元の高さ (山の上ではカメラも一緒に上がる)。v4.6: 乗車中はデッキ分も。v5.68: ハンモックで寝ている時は布の高さ
     // v5.14: 新しい西エリアと飛行中は、上の表より広い範囲で上書きする (範囲外だと tMax が負になって真上視点に化ける)
     let camMinX2 = camMinX, camMaxX2 = camMaxX, camMinZ2 = camMinZ, camMaxZ2 = camMaxZ;
     if (inRent) { camMinX2 = -46.4; camMaxX2 = -42.0; camMinZ2 = -36.3; camMaxZ2 = -31.3; }
@@ -3762,6 +3791,9 @@ function renderLoop() {
     if (pos.x < -300) {   // v6.00: レイドエリアは谷全体 (回廊とその少し外側まで)
       camMinX2 = -672; camMaxX2 = -588; camMinZ2 = -16; camMaxZ2 = 16;
     }
+    if (pos.z < -300) {   // v6.06: そらアスレチックは開けた空なのでコース全体 (無いと真上視点に化ける)
+      camMinX2 = -18; camMaxX2 = 18; camMinZ2 = -618; camMaxZ2 = -582;
+    }
     let tMax = D;
     if (fwdX > 0.0001) tMax = Math.min(tMax, (pos.x - camMinX2) / fwdX);
     else if (fwdX < -0.0001) tMax = Math.min(tMax, (camMaxX2 - pos.x) / -fwdX);
@@ -3776,6 +3808,7 @@ function renderLoop() {
       const lists = inSch ? [[BOXES, null], [(selfStandY > 1.2 ? BOXES2F : BOXES1F), null]] : (inHou ? [[BOXES, null], (selfStandY > 1.2 ? [HOUSE_BOXES2F, HOUSE_TOPS2F] : [HOUSE_BOXES1F, HOUSE_TOPS1F])] : [[BOXES, null]]);
       if (pos.x > 300) { lists.push([W2_BOXES, null], [W2_BOXES_MOUND, null], [W2_BOXES_PLATEAU, null]); if (selfStandY < 3.5) lists.push([W2_BOXES_CAVE, null]); if (selfStandY < -5) lists.push([MAZE_BOXES, null]); }   // v5.42 (v5.48: 土饅頭の箱もカメラの後退判定に含める。v5.63: 高原の地盤と洞窟の石も)
       if (pos.z > 300) { lists.push([W3_BOXES, null]); }   // v5.68: 楽園島の物もカメラの後退判定に含める
+      if (pos.z < -300) { lists.push([W5_BOXES, null]); }   // v6.06: 戻りゲートの柱も
       for (const [lst, tops] of lists) for (let bi = 0; bi < lst.length; bi++) {
         const b = lst[bi];
         if (tops && cy0 > tops[bi]) continue;
@@ -3839,7 +3872,7 @@ function renderLoop() {
     // 一人称では自分の人形が見えないため、エモートが発動したことを視点の動きで伝える:
     // ジャンプ = 視点が同じ弧で跳ねる / お辞儀 = 見下ろして戻る。手をあげるは視点効果なし。
     // 動かすのはカメラだけで、部屋や人形には触らない (床バグ対策 stripGroundPlanes は別途維持)
-    let camY = lying ? w3ClothY(lying.h, 0.8) + 0.35 : 1.5 + groundHS(pos.x, pos.z) + rideY, camPitch = pitch, camYaw = yaw;  // v3.19: 山の上では視点も上がる。v4.6: 乗車中はデッキ分も。v5.68: ハンモックで寝ている時は布の少し上
+    let camY = lying ? w3ClothY(lying.h, 0.8) + 0.35 : 1.5 + feetY, camPitch = pitch, camYaw = yaw;   // v6.06: 一人称でもジャンプで視点が跳ねる  // v3.19: 山の上では視点も上がる。v4.6: 乗車中はデッキ分も。v5.68: ハンモックで寝ている時は布の少し上
     if (myEmote) {
       const t = (now - myEmote.t0) / 1000;
       if (myEmote.name === 'jump') {
@@ -3875,7 +3908,7 @@ function renderLoop() {
       selfAvatar.inner.quaternion.copy(slidePose.q);
     } else if ((selfSwimming = updateSwimPose(selfAvatar, pos.x, pos.z, yaw, now, dt, selfSpeed, wingMode || flyBird >= 0 || ride || balloonRide || bathing))) {   // v5.76: 水の中ではクロール (飛行中は泳がない)。v5.79: 戻り値をのんびりポイント用に記録 (背泳ぎ中も true)
     } else {
-      selfAvatar.group.position.set(pos.x, groundHS(pos.x, pos.z) + rideY + sfx.yOff, pos.z);
+      selfAvatar.group.position.set(pos.x, feetY + sfx.yOff, pos.z);   // v6.06: 足元は feetY (ジャンプが見える)
       selfAvatar.group.rotation.y = yaw + Math.PI;
       selfAvatar.inner.rotation.x = sfx.bowX;
       selfAvatar.inner.rotation.z = sfx.rockZ;
@@ -3918,9 +3951,22 @@ function renderLoop() {
       r.inner.rotation.z = fx.rockZ;
       r.inner.rotation.y = fx.spinY;
     }
-    flapWings(r, (r.ry || 0) > 0.6, now);   // v5.33: 高く浮いている人 (翼の飛行中) は速くはばたく
+    flapWings(r, (r.ry || 0) > 1.3, now);   // v5.33: 高く浮いている人 (翼の飛行中) は速くはばたく。v6.06: ジャンプ (頂点1.1m) では羽を出さない
     if (r.bubble && now > r.bubbleUntil) {
       r.group.remove(r.bubble); r.bubble = null;
+    }
+  }
+  // v6.06: グレードアップした金色の羽は、飛んでいる間キラキラを落とす (貝拾いのプール共用)
+  if (shellFx) {
+    if (wingMode && me && me.wingUp && Math.random() < 0.35) {
+      shellFxSpawn(pos.x + (Math.random() - 0.5) * 0.7, feetY + 0.75, pos.z + (Math.random() - 0.5) * 0.7,
+        (Math.random() - 0.5) * 0.3, -0.25, (Math.random() - 0.5) * 0.3, 0.15, 0.65, [1, 0.85, 0.35], 0.09);
+    }
+    for (const r of remotes.values()) {
+      if (r.wingUp && (r.ry || 0) > 1.3 && Math.random() < 0.3) {
+        shellFxSpawn(r.cur.x + (Math.random() - 0.5) * 0.7, groundH(r.cur.x, r.cur.z) + r.ry + 0.75, r.cur.z + (Math.random() - 0.5) * 0.7,
+          (Math.random() - 0.5) * 0.3, -0.25, (Math.random() - 0.5) * 0.3, 0.15, 0.65, [1, 0.85, 0.35], 0.09);
+      }
     }
   }
   updateMinions(dt, now);   // v5.45: 相棒ミニオンの追従
@@ -4110,7 +4156,7 @@ function restoreArm(r) {
 }
 
 function startRoomLoops() {
-  hbTimer = setInterval(() => { apiAuth('/api/heartbeat', { x: pos.x, z: pos.z, yaw, ry: rideY + schoolY(pos.x, pos.z) + advY(pos.x, pos.z), lie: lying ? 1 : 0 }).catch(() => {}); }, 250);
+  hbTimer = setInterval(() => { apiAuth('/api/heartbeat', { x: pos.x, z: pos.z, yaw, ry: (airborne || inW5()) ? feetY - groundH(pos.x, pos.z) : rideY + schoolY(pos.x, pos.z) + advY(pos.x, pos.z), lie: lying ? 1 : 0 }).catch(() => {}); }, 250);   // v6.06: ジャンプ中とワールド5では足元の絶対高さを ry に載せる (見る側は groundH + ry = feetY)
   plTimer = setInterval(() => { pollPlayers().catch(() => {}); }, 300);
   msgTimer = setInterval(() => { pollMessages().catch(() => {}); }, 600);
   pollPlayers().catch(() => {});
@@ -4167,7 +4213,7 @@ setView(thirdPerson, false); // 保存済みの選択をボタンの表示に反
 function ensureSelfAvatar() {
   if (selfAvatar || !me) return;
   selfAvatar = createAvatar(
-    { avatarType: me.avatarType, avatarColor: me.avatarColor, name: me.displayName, isHost: me.isHost, wings: me.wings, x: pos.x, z: pos.z, yaw, emoteAt: 0 },
+    { avatarType: me.avatarType, avatarColor: me.avatarColor, name: me.displayName, isHost: me.isHost, wings: me.wings, wingUp: me.wingUp, x: pos.x, z: pos.z, yaw, emoteAt: 0 },
     true
   );
   selfAvatar.group.visible = thirdPerson;
@@ -4471,7 +4517,7 @@ $('boardInput').addEventListener('keydown', e => {
   else if (e.key === 'Escape') $('boardInput').blur();
 });
 setInterval(() => {
-  if (!inRoom) { $('scopeBtn').classList.add('hidden'); $('scopeExitBtn').classList.add('hidden'); $('slideBtn').classList.add('hidden'); $('boardBtn').classList.add('hidden'); $('fwBtn').classList.add('hidden'); $('craneBtn').classList.add('hidden'); $('rideBtn').classList.add('hidden'); $('balBtn').classList.add('hidden'); $('bathBtn').classList.add('hidden'); $('birdBtn').classList.add('hidden'); $('flyPad').classList.add('hidden'); $('wingBtn').classList.add('hidden'); $('wingPad').classList.add('hidden'); $('milkBtn').classList.add('hidden'); $('mofuBtn').classList.add('hidden'); $('hugBtn').classList.add('hidden'); $('chuBtn').classList.add('hidden'); $('gateBtn').classList.add('hidden'); $('parBtn').classList.add('hidden'); $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden'); $('juiceBtn').classList.add('hidden'); $('crabBtn').classList.add('hidden'); $('golfBtn').classList.add('hidden'); $('golfPanel').classList.add('hidden'); $('golfPower').classList.add('hidden'); $('basketBtn').classList.add('hidden'); $('goatBtn').classList.add('hidden'); $('basketPanel').classList.add('hidden'); $('basketPower').classList.add('hidden'); $('mazeBtn').classList.add('hidden'); $('hintBtn').classList.add('hidden'); $('treeBtn').classList.add('hidden'); $('stoneBtn').classList.add('hidden'); $('fishBtn').classList.add('hidden'); $('fishEatBtn').classList.add('hidden'); $('prayBtn').classList.add('hidden'); $('careBtn').classList.add('hidden'); $('drinkBtn').classList.add('hidden'); $('raidGateBtn').classList.add('hidden'); $('raidBtns').classList.add('hidden'); $('raidCharge').classList.add('hidden'); $('raidHud').classList.add('hidden'); return; }
+  if (!inRoom) { $('scopeBtn').classList.add('hidden'); $('scopeExitBtn').classList.add('hidden'); $('slideBtn').classList.add('hidden'); $('boardBtn').classList.add('hidden'); $('fwBtn').classList.add('hidden'); $('craneBtn').classList.add('hidden'); $('rideBtn').classList.add('hidden'); $('balBtn').classList.add('hidden'); $('bathBtn').classList.add('hidden'); $('birdBtn').classList.add('hidden'); $('flyPad').classList.add('hidden'); $('wingBtn').classList.add('hidden'); $('wingPad').classList.add('hidden'); $('milkBtn').classList.add('hidden'); $('mofuBtn').classList.add('hidden'); $('hugBtn').classList.add('hidden'); $('chuBtn').classList.add('hidden'); $('gateBtn').classList.add('hidden'); $('parBtn').classList.add('hidden'); $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden'); $('juiceBtn').classList.add('hidden'); $('crabBtn').classList.add('hidden'); $('golfBtn').classList.add('hidden'); $('golfPanel').classList.add('hidden'); $('golfPower').classList.add('hidden'); $('basketBtn').classList.add('hidden'); $('goatBtn').classList.add('hidden'); $('basketPanel').classList.add('hidden'); $('basketPower').classList.add('hidden'); $('mazeBtn').classList.add('hidden'); $('hintBtn').classList.add('hidden'); $('treeBtn').classList.add('hidden'); $('stoneBtn').classList.add('hidden'); $('fishBtn').classList.add('hidden'); $('fishEatBtn').classList.add('hidden'); $('prayBtn').classList.add('hidden'); $('careBtn').classList.add('hidden'); $('drinkBtn').classList.add('hidden'); $('raidGateBtn').classList.add('hidden'); $('raidBtns').classList.add('hidden'); $('raidCharge').classList.add('hidden'); $('raidHud').classList.add('hidden'); $('athGateBtn').classList.add('hidden'); return; }
   const d = Math.hypot(pos.x - BOARD_POS.x, pos.z - BOARD_POS.z);
   $('boardBtn').classList.toggle('hidden', d > 2.6 || flyBird >= 0 || wingMode);   // v5.38: 翼で飛行中は出さない (翼パッドとかぶる)
   const df = Math.hypot(pos.x - FW_POS.x, pos.z - FW_POS.z);
@@ -4522,15 +4568,26 @@ setInterval(() => {
   }
   // v5.33: 翼を持っている人だけ「とぶ」ボタン (常設ボタンは増やさない。他の乗り物に乗っている間は出さない)
   const wb = $('wingBtn');
-  const canWing = !!(me && me.wings) && flyBird < 0 && !ride && !balloonRide && !bathing && !craneOpen && !milkOpen && !quizOpen && !bossFight && !scopeMode && !sliding;   // v5.45: クイズ・ボス戦中は飛ばない。v5.83: 望遠鏡を覗いている間も出さない。v5.89: 滑走中も出さない
+  const canWing = !!(me && me.wings) && flyBird < 0 && !ride && !balloonRide && !bathing && !craneOpen && !milkOpen && !quizOpen && !bossFight && !scopeMode && !sliding && !inW5();   // v6.06: そらアスレチックの中は羽なし   // v5.45: クイズ・ボス戦中は飛ばない。v5.83: 望遠鏡を覗いている間も出さない。v5.89: 滑走中も出さない
   wb.classList.toggle('hidden', !canWing);
   if (canWing) wb.textContent = wingMode ? '🪽 おりる' : '🪽 とぶ';
   // v5.42: 冒険ワールドのボタン (近づいた時だけ出す。常設ボタンは増やさない)
   const gb = $('gateBtn');
-  if (inW3()) {
+  if (inW5()) {
+    // v6.06: そらアスレチックのボタン出し分け (他のワールドのボタンは全部隠す)
+    gb.classList.add('hidden');
+    $('parBtn').classList.add('hidden'); $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden'); $('juiceBtn').classList.add('hidden'); $('crabBtn').classList.add('hidden'); $('goatBtn').classList.add('hidden'); $('scopeBtn').classList.add('hidden'); $('slideBtn').classList.add('hidden'); $('golfBtn').classList.add('hidden'); $('golfPanel').classList.add('hidden'); $('golfPower').classList.add('hidden'); $('basketBtn').classList.add('hidden'); $('basketPanel').classList.add('hidden'); $('basketPower').classList.add('hidden');
+    $('mazeBtn').classList.add('hidden'); $('hintBtn').classList.add('hidden'); $('treeBtn').classList.add('hidden'); $('stoneBtn').classList.add('hidden'); $('fishBtn').classList.add('hidden'); $('fishEatBtn').classList.add('hidden'); $('prayBtn').classList.add('hidden'); $('careBtn').classList.add('hidden'); $('drinkBtn').classList.add('hidden');
+    $('raidGateBtn').classList.add('hidden'); $('raidBtns').classList.add('hidden'); $('raidHud').classList.add('hidden'); $('raidCharge').classList.add('hidden');
+    if (quizOpen) closeQuiz(); if (fishState) fishState = null;
+    const agb = $('athGateBtn');
+    agb.textContent = '🏠 街へもどる';
+    agb.classList.toggle('hidden', Math.hypot(pos.x - GATE_ATH_W5.x, pos.z - GATE_ATH_W5.z) > 3.4 || wingMode || flyBird >= 0);
+  } else if (inW3()) {
     // v5.68: 楽園島のボタン出し分け (冒険ワールドのボタンは全部隠す)
     gb.classList.add('hidden');
     $('raidGateBtn').classList.add('hidden'); $('raidBtns').classList.add('hidden'); $('raidHud').classList.add('hidden'); $('raidCharge').classList.add('hidden');   // v6.00: レイドのボタンも隠す
+    $('athGateBtn').classList.add('hidden');   // v6.06
     $('mazeBtn').classList.add('hidden'); $('hintBtn').classList.add('hidden'); $('treeBtn').classList.add('hidden'); $('stoneBtn').classList.add('hidden'); $('fishBtn').classList.add('hidden'); $('fishEatBtn').classList.add('hidden'); $('prayBtn').classList.add('hidden'); $('careBtn').classList.add('hidden'); $('drinkBtn').classList.add('hidden');
     if (quizOpen) closeQuiz(); if (fishState) fishState = null;
     const pb2 = $('parBtn');
@@ -4567,6 +4624,7 @@ setInterval(() => {
     gb.classList.add('hidden');
     $('parBtn').classList.add('hidden'); $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden'); $('juiceBtn').classList.add('hidden'); $('crabBtn').classList.add('hidden'); $('goatBtn').classList.add('hidden'); $('scopeBtn').classList.add('hidden'); $('slideBtn').classList.add('hidden'); $('golfBtn').classList.add('hidden'); $('golfPanel').classList.add('hidden'); $('golfPower').classList.add('hidden'); $('basketBtn').classList.add('hidden'); $('basketPanel').classList.add('hidden'); $('basketPower').classList.add('hidden');
     $('mazeBtn').classList.add('hidden'); $('hintBtn').classList.add('hidden'); $('treeBtn').classList.add('hidden'); $('stoneBtn').classList.add('hidden'); $('fishBtn').classList.add('hidden'); $('fishEatBtn').classList.add('hidden'); $('prayBtn').classList.add('hidden'); $('careBtn').classList.add('hidden');
+    $('athGateBtn').classList.add('hidden');   // v6.06
     if (quizOpen) closeQuiz(); if (fishState) fishState = null;
     const rgb = $('raidGateBtn');
     rgb.textContent = '🌀 街へ戻る';
@@ -4588,12 +4646,16 @@ setInterval(() => {
     const pb2 = $('parBtn');   // v5.68: 楽園ゲート。v5.73: 町の南端へ移設
     pb2.textContent = (PARADISE_OPEN || (me && me.isHost)) ? '🏝 楽園へ行く' : '🏝 楽園ゲート（まだ開いてない）';   // v5.69: 閉じている間はその旨を表示。v5.70: 店主には通常の「楽園へ行く」を出す
     pb2.classList.toggle('hidden', Math.hypot(pos.x - GATE_PAR_TOWN.x, pos.z - GATE_PAR_TOWN.z) > 3.2 || wingMode || flyBird >= 0 || ride || balloonRide || bathing || craneOpen);
+    const agb2 = $('athGateBtn');   // v6.06: そらアスレチックゲート (遊園地の南入口の前)。入場は全員OK
+    agb2.textContent = '☁️ そらアスレチックへ';
+    agb2.classList.toggle('hidden', Math.hypot(pos.x - GATE_ATH_TOWN.x, pos.z - GATE_ATH_TOWN.z) > 3.2 || wingMode || flyBird >= 0 || ride || balloonRide || bathing || craneOpen);
     $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden'); $('juiceBtn').classList.add('hidden'); $('crabBtn').classList.add('hidden'); $('scopeBtn').classList.add('hidden'); $('slideBtn').classList.add('hidden'); $('golfBtn').classList.add('hidden'); $('golfPanel').classList.add('hidden'); $('golfPower').classList.add('hidden'); $('basketBtn').classList.add('hidden'); $('goatBtn').classList.add('hidden'); $('basketPanel').classList.add('hidden'); $('basketPower').classList.add('hidden');
     $('mazeBtn').classList.add('hidden'); $('hintBtn').classList.add('hidden'); $('treeBtn').classList.add('hidden'); $('stoneBtn').classList.add('hidden'); $('fishBtn').classList.add('hidden'); $('fishEatBtn').classList.add('hidden'); $('prayBtn').classList.add('hidden'); $('careBtn').classList.add('hidden'); $('drinkBtn').classList.add('hidden');
     if (quizOpen) closeQuiz(); if (fishState) fishState = null;   // v5.45: 町にいる間は試練と釣りを畳む
   } else {
     gb.textContent = '🌀 町へもどる';
     gb.classList.toggle('hidden', Math.hypot(pos.x - GATE_W2.x, pos.z - GATE_W2.z) > 3.4 || wingMode || flyBird >= 0 || bossFight || quizOpen);
+    $('athGateBtn').classList.add('hidden');   // v6.06
     $('raidGateBtn').classList.add('hidden'); $('raidBtns').classList.add('hidden'); $('raidHud').classList.add('hidden'); $('raidCharge').classList.add('hidden');   // v6.00: レイドのボタンも隠す
     $('parBtn').classList.add('hidden'); $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden'); $('juiceBtn').classList.add('hidden'); $('crabBtn').classList.add('hidden'); $('scopeBtn').classList.add('hidden'); $('slideBtn').classList.add('hidden'); $('golfBtn').classList.add('hidden'); $('golfPanel').classList.add('hidden'); $('golfPower').classList.add('hidden'); $('basketBtn').classList.add('hidden'); $('goatBtn').classList.add('hidden'); $('basketPanel').classList.add('hidden'); $('basketPower').classList.add('hidden');   // v5.68
     const mb = $('mazeBtn');
@@ -5270,6 +5332,396 @@ $('raidRefillBtn').onclick = async () => {
   } catch (e) { dollToast('補充に失敗しました'); }
 };
 
+// === v6.06 ATHLETIC BEGIN ===
+// ---------- v6.06: 本物ジャンプ + そらアスレチック (ワールド5) + 羽グレードアップ ----------
+// 発端はポクテさんの「もっと高くジャンプできるようにして アスレチックを希望です」(2026-12-12)。
+// Vera承認済み仕様: ⤴ボタンが本物ジャンプ (高さ約1.1m・空中移動OK・他プレイヤーにも見える)、
+// 遊園地の近くにゲート、空に浮かぶ足場を跳び渡って登るコース (チェックポイント3か所、
+// 落ちたら最後のチェックポイントへ)、エリア内は羽なし、ゴール (星の足場) のごほうびは
+// 羽のグレードアップ (金色+キラキラ・飛行速度1.5倍・高度上限15m→25m)。2回目以降の
+// クリアは +5pt (1日3回まで、サーバー v5.55)。羽をまだ持っていない人もクリア記録が保存され、
+// 後で1000ptの羽を取ったら最初からグレードアップ済みになる。BGMは街のオルゴール版を流用
+// (bgmTrackFor は z<-300 を街トラックに落とすので変更なし)。ワールド本体はレイドと同じ
+// クライアント部品のみ (GLBなし)。
+const GATE_ATH_TOWN = { x: -34.8, z: -12.6 };   // 町側ゲート (遊園地の南入口の前・横の道のアーチ)
+const GATE_ATH_W5 = { x: 0, z: -597.4 };        // ワールド5側ゲート (スタート島の南、local (0, 2.6))
+const ATH_ARRIVE = { x: 0, z: -598.6 };         // ワールド5の到着点 (スタート島の真ん中寄り)
+const ATH_RETURN = { x: -34.8, z: -10.6 };      // 街へ戻った時の到着点 (町側ゲートの南)
+const ATH_GOAL = { x: 0, z: -600, top: 14.0 };  // ゴールの星の足場 (サーバー v5.55 の検証座標と同じ)
+// 足場テーブル [localX, localZ, 上面Y, 半径, 種別] (ワールド座標は local + (0, -600))。
+// 種別: 0=通常 1=スタート島 2=チェックポイント 3=ゴール。コースは外周 (半径8.6) を
+// 一周しながら登り、内周 (半径6.0) を回って中心の星へ。縁の隙間は最大0.99m・段差は
+// 最大0.5mで、歩き速度 (2.3m/s) のジャンプで全て渡れることをシミュレーションで確認済み
+// (diag/athletic606_sim.mjs)。ダッシュは不要。
+const W5_PLATS = [
+  [0, 0, 0, 4.2, 1],   // スタート島
+  [0, -5.9, 0.35, 1.2, 0],   // 入口の足場
+  [0, -8.6, 0.8, 1.15, 0],   // 外周1
+  [2.94, -8.08, 1.25, 1.15, 0],   // 外周2
+  [5.53, -6.59, 1.7, 1.15, 0],   // 外周3
+  [7.45, -4.3, 2.15, 1.15, 0],   // 外周4
+  [8.47, -1.49, 2.6, 1.15, 0],   // 外周5
+  [8.47, 1.49, 3.05, 1.15, 2],   // 外周6 チェックポイント1
+  [7.45, 4.3, 3.5, 1.15, 0],   // 外周7
+  [5.53, 6.59, 3.95, 1.15, 0],   // 外周8
+  [2.94, 8.08, 4.4, 1.15, 0],   // 外周9
+  [0, 8.6, 4.85, 1.15, 0],   // 外周10
+  [-2.94, 8.08, 5.3, 1.15, 0],   // 外周11
+  [-5.53, 6.59, 5.75, 1.15, 2],   // 外周12 チェックポイント2
+  [-7.45, 4.3, 6.2, 1.0, 0],   // 外周13
+  [-8.47, 1.49, 6.65, 1.0, 0],   // 外周14
+  [-8.47, -1.49, 7.1, 1.0, 0],   // 外周15
+  [-7.45, -4.3, 7.55, 1.0, 0],   // 外周16
+  [-5.53, -6.59, 8.0, 1.0, 0],   // 外周17
+  [-2.94, -8.08, 8.45, 1.0, 2],   // 外周18 チェックポイント3
+  [-2.05, -5.64, 8.95, 0.95, 0],   // 内周1
+  [0.63, -5.97, 9.45, 0.95, 0],   // 内周2
+  [3.18, -5.09, 9.95, 0.95, 0],   // 内周3
+  [5.09, -3.18, 10.45, 0.95, 0],   // 内周4
+  [5.97, -0.63, 10.95, 0.95, 0],   // 内周5
+  [5.64, 2.05, 11.45, 0.95, 0],   // 内周6
+  [4.17, 4.32, 11.95, 0.95, 0],   // 内周7
+  [1.85, 5.71, 12.45, 0.95, 0],   // 内周8
+  [-0.84, 5.94, 12.95, 0.95, 0],   // 内周9
+  [-3.36, 4.97, 13.45, 0.95, 0],   // 内周10
+  [-3.14, 2.93, 13.75, 0.95, 0],   // ゴール手前
+  [0, 0, 14.0, 3.4, 3]   // ゴール (星の足場)
+];
+const W5_BOXES = [   // ワールド5の障害物 (戻りゲートの柱)
+  [-2.85, -1.75, -598.0, -596.85],
+  [1.75, 2.85, -598.0, -596.85]
+];
+const athGateMats = [];   // アスレチックゲートのグロー (両側分。updateAthletic で脈動)
+let feetY = 0;            // 自分の足元の絶対Y (ジャンプ・落下・着地はこれで持つ)
+let vy = 0;               // 空中での上下速度
+let airborne = false;     // ジャンプ中・落下中か
+const JUMP_V0 = 6.4;      // ジャンプ初速 (頂点は実測で約1.1m)
+const GRAV = 17.5;        // 重力 (滞空 約0.71秒。歩き速度で約1.6m跳べる)
+let athRespawn = { x: ATH_ARRIVE.x, z: ATH_ARRIVE.z, top: 0, cp: -1 };   // 落ちた時の戻り先 (最後のチェックポイント)
+let athGoalArmed = true;  // ゴール判定の再武装 (ゴールから離れる/エリアを出ると戻る)
+let athGoalBusy = false;  // クリア申告の送信中
+let athGoalStar = null;   // ゴールの星 (回転・上下させる)
+const athClouds = [];     // 漂う雲 {g, sp}
+const athCpFlags = [];    // チェックポイントの旗 {mat, plat} (踏むと金色になる)
+
+// ワールド5で立てる面の高さ。足場の円盤の中で、足元+0.35m以下で一番高い上面。
+// 下から跳び上がって足場をすり抜けられる (着地は落下中だけ) ので、側面にぶつかって
+// 止まることはない。+0.35mの許容で、縁に少し届かなくても乗れる (スマホでも優しい)。
+function w5Surf(x, z, feet) {
+  const lx = x, lz = z + 600;
+  let best = -6;   // 足場が無ければ雲海 (-6m)。実際は -2.5m でチェックポイントへ戻る
+  for (const p of W5_PLATS) {
+    if (p[2] <= feet + 0.35 && p[2] > best) {
+      const dx = lx - p[0], dz = lz - p[1];
+      if (dx * dx + dz * dz <= p[3] * p[3]) best = p[2];
+    }
+  }
+  return best;
+}
+// 今いる場所で立てる面の高さ (ジャンプの着地判定用)。ワールド5以外は従来の
+// groundHS (段差リミッターなし) + rideY。階段・坂は連続しているのでそのまま追随する。
+function surfY(x, z) {
+  if (z < -300) return w5Surf(x, z, feetY);
+  return groundHS(x, z, true) + rideY;
+}
+function canJump() {
+  return inRoom && !!me && !airborne && !wingMode && flyBird < 0 && !ride && !balloonRide &&
+    !bathing && !lying && !sliding && !craneOpen && !quizOpen && !bossFight && !scopeMode &&
+    !milkOpen && !selfSwimming;
+}
+function jumpSound() {   // 小さな「ぽよん」(ドアベルと同じ audioCtx を共用)
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const t0 = audioCtx.currentTime;
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(320, t0);
+    o.frequency.exponentialRampToValueAtTime(560, t0 + 0.11);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.055, t0 + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.16);
+    o.connect(g).connect(audioCtx.destination);
+    o.start(t0); o.stop(t0 + 0.2);
+  } catch (e) {}
+}
+function doJump() {
+  if (lying) { standUpFromHammock(); return; }   // 寝ていたらまず起きる (エモートと同じ)
+  if (!canJump()) return;
+  airborne = true;
+  vy = JUMP_V0;
+  jumpSound();
+}
+// ジャンプ・落下・着地の毎フレーム更新 (renderLoop の移動の後・カメラの前)。
+// 高さは従来の ry 中継に載せる (heartbeat 側で feetY から逆算) ので、他の人にも見える。
+function updateJump(dt) {
+  selfStandY = groundHS(pos.x, pos.z);   // 階の判定ラッチは一人称でも毎フレーム更新する (従来は三人称だけだった)
+  updateMoundLatch(); updatePlateauLatch(); updateCaveLatch();
+  const busy = wingMode || flyBird >= 0 || ride || balloonRide || bathing || lying || sliding || tumble;
+  if (busy) {   // 乗り物・飛行・滑走などの間はその高さに足元を合わせるだけ
+    airborne = false; vy = 0;
+    feetY = groundHS(pos.x, pos.z) + rideY;
+    return;
+  }
+  const s = surfY(pos.x, pos.z);
+  if (!airborne) {
+    if (s < feetY - 0.4) { airborne = true; vy = 0; }   // 足場や屋根の縁から歩き出たら落ちる (階段・坂の段差0.4m以内は今まで通り吸着)
+    else { feetY = s; return; }
+  }
+  vy -= GRAV * dt;
+  feetY += vy * dt;
+  const s2 = surfY(pos.x, pos.z);
+  if (vy <= 0 && feetY <= s2) { feetY = s2; airborne = false; vy = 0; }   // 着地
+}
+function buildAthGateAt(x, z) {   // アスレチックゲートの小物 (両側共通)。白い柱 + 水色のグロー + 金の星。柱は x 方向に並ぶ
+  const g = new THREE.Group();
+  const stone = new THREE.MeshStandardMaterial({ color: 0xf8f4ff, roughness: 0.85 });
+  const cap = new THREE.MeshStandardMaterial({ color: 0xa8d8ff, roughness: 0.7 });
+  const glowMat = new THREE.MeshStandardMaterial({ color: 0xbfeaff, emissive: 0x3aa0e0, emissiveIntensity: 1.8, roughness: 0.4, transparent: true, opacity: 0.85 });
+  const bx = (w, h, d, m, px, py, pz) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(px, py, pz); g.add(o); return o; };
+  for (const sx of [-2.3, 2.3]) {
+    bx(1.1, 4.2, 1.1, stone, sx, 2.1, 0);
+    bx(1.5, 0.44, 1.5, cap, sx, 4.35, 0);
+  }
+  bx(5.9, 0.9, 1.3, stone, 0, 4.15, 0);
+  bx(4.4, 0.24, 1.0, cap, 0, 4.68, 0);
+  const glow = new THREE.Mesh(new THREE.SphereGeometry(1.05, 18, 14), glowMat);
+  glow.scale.set(0.55, 1.25, 0.18); glow.position.set(0, 2.3, 0); g.add(glow);
+  athGateMats.push(glowMat);
+  const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.42),
+    new THREE.MeshStandardMaterial({ color: 0xffd76a, emissive: 0xcc8800, emissiveIntensity: 0.55, roughness: 0.35 }));
+  star.scale.y = 1.5; star.position.set(0, 5.35, 0); g.add(star);
+  bx(6.8, 0.12, 1.6, cap, 0, 0.06, 0);
+  g.position.set(x, 0, z);
+  scene.add(g);
+  return g;
+}
+function buildAthleticGateTown() { buildAthGateAt(GATE_ATH_TOWN.x, GATE_ATH_TOWN.z); }
+function buildWorld5() {
+  const grp = new THREE.Group();
+  grp.position.set(0, 0, -600);
+  scene.add(grp);
+  const pastel = [0xffb7d5, 0xa8e6cf, 0xa8d8ff, 0xfff3a8, 0xd5b8ff, 0xffd1a8];
+  const cream = new THREE.MeshStandardMaterial({ color: 0xf5e6c8, roughness: 0.95 });
+  const rimMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 });
+  W5_PLATS.forEach((p, i) => {
+    const [lx, lz, top, r, kind] = p;
+    const topCol = kind === 1 ? 0x9fe08a : kind === 3 ? 0xffd76a : kind === 2 ? 0xffe9a8 : pastel[i % pastel.length];
+    const topMat = new THREE.MeshStandardMaterial({ color: topCol, roughness: 0.85, emissive: kind === 3 ? 0x996600 : 0x000000, emissiveIntensity: kind === 3 ? 0.35 : 0 });
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.92, 0.35, 24), [cream, topMat, cream]);
+    disc.position.set(lx, top - 0.175, lz);
+    grp.add(disc);
+    const under = new THREE.Mesh(new THREE.ConeGeometry(r * 0.72, Math.max(0.7, r * 1.1), 18), cream);
+    under.rotation.x = Math.PI;
+    under.position.set(lx, top - 0.35 - Math.max(0.7, r * 1.1) / 2, lz);
+    grp.add(under);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(r - 0.03, 0.045, 8, 36), rimMat);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.set(lx, top - 0.01, lz);
+    grp.add(rim);
+    if (kind === 2) {   // チェックポイント: 旗と光る輪。踏むと旗が金色になる
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.05, 8, 28),
+        new THREE.MeshStandardMaterial({ color: 0xffd76a, emissive: 0xcc8800, emissiveIntensity: 0.7, roughness: 0.4 }));
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(lx, top + 0.04, lz);
+      grp.add(ring);
+      const dl = Math.hypot(lx, lz) || 1;
+      const fx = lx + lx / dl * r * 0.62, fz = lz + lz / dl * r * 0.62;
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.7, 8),
+        new THREE.MeshStandardMaterial({ color: 0x8a6b42, roughness: 0.9 }));
+      pole.position.set(fx, top + 0.85, fz);
+      grp.add(pole);
+      const flagMat = new THREE.MeshStandardMaterial({ color: 0xb8c4d4, roughness: 0.8, side: THREE.DoubleSide });
+      const flagShape = new THREE.Shape();
+      flagShape.moveTo(0, 0); flagShape.lineTo(0.62, -0.16); flagShape.lineTo(0, -0.34); flagShape.lineTo(0, 0);
+      const flag = new THREE.Mesh(new THREE.ShapeGeometry(flagShape), flagMat);
+      flag.position.set(fx, top + 1.62, fz);
+      flag.rotation.y = Math.atan2(lx, lz);
+      grp.add(flag);
+      athCpFlags.push({ mat: flagMat, plat: i });
+    }
+  });
+  // ゴールの星 (回転しながら上下する) と金の輪
+  const starShape = new THREE.Shape();
+  for (let k = 0; k < 10; k++) {
+    const a = Math.PI / 2 + k * Math.PI / 5;
+    const rr = k % 2 === 0 ? 0.85 : 0.36;
+    const sx = Math.cos(a) * rr, sy = Math.sin(a) * rr;
+    if (k === 0) starShape.moveTo(sx, sy); else starShape.lineTo(sx, sy);
+  }
+  starShape.closePath();
+  athGoalStar = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(starShape, { depth: 0.22, bevelEnabled: true, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 1 }),
+    new THREE.MeshStandardMaterial({ color: 0xffd76a, emissive: 0xcc8800, emissiveIntensity: 0.6, roughness: 0.3 }));
+  athGoalStar.position.set(0, ATH_GOAL.top + 1.6, -600);
+  scene.add(athGoalStar);
+  const goalRing = new THREE.Mesh(new THREE.TorusGeometry(2.2, 0.06, 8, 40),
+    new THREE.MeshStandardMaterial({ color: 0xffd76a, emissive: 0xcc8800, emissiveIntensity: 0.8, roughness: 0.35 }));
+  goalRing.rotation.x = Math.PI / 2;
+  goalRing.position.set(0, ATH_GOAL.top + 0.05, 0);
+  grp.add(goalRing);
+  const goalLabel = makeNameSprite('⭐ ゴール', false);
+  goalLabel.scale.set(2.2, 0.65, 1);
+  goalLabel.position.set(0, ATH_GOAL.top + 3.1, -600);
+  scene.add(goalLabel);
+  // 虹 (ゴールの後ろ)
+  const rainbowCols = [0xffa8c8, 0xffe29a, 0xa8e6cf];
+  rainbowCols.forEach((c, i) => {
+    const arc = new THREE.Mesh(new THREE.TorusGeometry(7.6 - i * 0.42, 0.17, 8, 44, Math.PI),
+      new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 0.25, roughness: 0.8, transparent: true, opacity: 0.9 }));
+    arc.position.set(0, ATH_GOAL.top - 0.4, -6.5);
+    grp.add(arc);
+  });
+  // 雲海と漂う雲
+  const sea = new THREE.Mesh(new THREE.CircleGeometry(30, 36),
+    new THREE.MeshStandardMaterial({ color: 0xeaf6ff, roughness: 1, transparent: true, opacity: 0.85 }));
+  sea.rotation.x = -Math.PI / 2;
+  sea.position.set(0, -6.5, 0);
+  grp.add(sea);
+  const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, transparent: true, opacity: 0.92 });
+  const cloudAt = (cx, cy, cz, s, sp) => {
+    const g = new THREE.Group();
+    const n = 3 + ((Math.random() * 3) | 0);
+    for (let k = 0; k < n; k++) {
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(0.7 + Math.random() * 0.7, 12, 9), cloudMat);
+      puff.scale.y = 0.45;
+      puff.position.set((k - (n - 1) / 2) * 0.95 + Math.random() * 0.3, Math.random() * 0.25, Math.random() * 0.5 - 0.25);
+      g.add(puff);
+    }
+    g.scale.setScalar(s);
+    g.position.set(cx, cy, cz);
+    grp.add(g);
+    athClouds.push({ g, sp });
+  };
+  for (let k = 0; k < 14; k++) {
+    const a = k / 14 * Math.PI * 2 + Math.random() * 0.3;
+    const rr = 11.5 + Math.random() * 5;
+    cloudAt(Math.cos(a) * rr, -3.5 + Math.random() * 11, Math.sin(a) * rr, 1.1 + Math.random() * 1.3, 0.14 + Math.random() * 0.2);
+  }
+  for (let k = 0; k < 6; k++) {
+    const a = Math.random() * Math.PI * 2;
+    cloudAt(Math.cos(a) * (3 + Math.random() * 6), -5.2 + Math.random() * 1.2, Math.sin(a) * (3 + Math.random() * 6), 1.4 + Math.random(), 0.1 + Math.random() * 0.15);
+  }
+  // 星屑 (空に散らす)
+  const starGeo = new THREE.BufferGeometry();
+  const starPos = new Float32Array(90 * 3);
+  for (let k = 0; k < 90; k++) {
+    const a = Math.random() * Math.PI * 2;
+    const rr = 13 + Math.random() * 6;
+    starPos[k * 3] = Math.cos(a) * rr;
+    starPos[k * 3 + 1] = 1 + Math.random() * 17;
+    starPos[k * 3 + 2] = Math.sin(a) * rr;
+  }
+  starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+  const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffe9a8, size: 0.22, transparent: true, opacity: 0.9 }));
+  stars.frustumCulled = false;
+  grp.add(stars);
+  // 戻りゲートと看板
+  buildAthGateAt(GATE_ATH_W5.x, GATE_ATH_W5.z);
+  const sign = makeNameSprite('☁️ そらアスレチック', false);
+  sign.scale.set(3.6, 1.05, 1);
+  sign.position.set(0, 5.9, GATE_ATH_W5.z);
+  scene.add(sign);
+}
+function athFade() {   // 落ちた時の短い白フェード
+  const f = $('athFade');
+  if (!f) return;
+  f.style.opacity = '0.85';
+  setTimeout(() => { f.style.opacity = '0'; }, 70);
+}
+function athRespawnNow() {
+  athFade();
+  pos.x = athRespawn.x; pos.z = athRespawn.z;
+  feetY = athRespawn.top;
+  vy = 0; airborne = false;
+  selfStandY = 0;
+}
+async function athGoalClear() {   // ゴール申告。サーバーが heartbeat の位置で検証する (断られたら理由を見せる)
+  if (athGoalBusy) return;
+  athGoalBusy = true;
+  try {
+    const { status, data } = await apiAuth('/api/athletic/clear', {});
+    if (status !== 200 || !data || !data.ok) {
+      if (data && data.error) dollToast(data.error);
+      return;
+    }
+    shellBurst(pos.x, feetY + 0.6, pos.z, true);
+    shellChime(true);
+    if (typeof data.total === 'number') applyPoints(data.total, 0);
+    if (data.first) {
+      if (me) me.wingUp = true;
+      if (selfAvatar && selfAvatar.wingMat) {
+        selfAvatar.wingUp = true;
+        selfAvatar.wingMat.color.setHex(0xffd76a);
+        selfAvatar.wingMat.emissive.setHex(0xcc8800);
+        selfAvatar.wingMat.emissiveIntensity = 0.35;
+      }
+      dollToast(me && me.wings
+        ? '🎉 ゴール！ 羽が金色にグレードアップした！'
+        : '🎉 ゴール！ 羽を取ったら金色にグレードアップするよ！');
+    } else if (data.added) {
+      dollToast('🎉 ゴール！ ★+' + data.added + 'pt ゲット！');
+    } else {
+      dollToast('🎉 ゴール！（+5ptは1日3回まで）');
+    }
+  } catch (e) {
+    dollToast('クリアの申告に失敗しました');
+  } finally {
+    athGoalBusy = false;
+  }
+}
+function updateAthletic(dt, now) {   // 毎フレーム: 星・雲・グローの動きと、エリア内の判定
+  if (athGoalStar) {
+    athGoalStar.rotation.y += dt * 1.2;
+    athGoalStar.position.y = ATH_GOAL.top + 1.6 + Math.sin(now * 0.002) * 0.15;
+  }
+  for (const c of athClouds) {
+    c.g.position.x += c.sp * dt;
+    if (c.g.position.x > 20) c.g.position.x = -20;
+  }
+  for (const gm of athGateMats) gm.emissiveIntensity = 1.7 + Math.sin(now * 0.003) * 0.6;
+  if (!inW5()) { athGoalArmed = true; return; }
+  if (feetY < -2.5 && !wingMode) { athRespawnNow(); return; }   // 落ちたら最後のチェックポイントへ
+  if (!airborne) {
+    for (let i = 0; i < W5_PLATS.length; i++) {
+      const p = W5_PLATS[i];
+      if (p[4] !== 2) continue;
+      if (Math.abs(feetY - p[2]) < 0.5 && Math.hypot(pos.x - p[0], pos.z + 600 - p[1]) < 1.3) {
+        if (athRespawn.cp !== i) {
+          athRespawn = { x: p[0], z: p[1] - 600, top: p[2], cp: i };
+          for (const f of athCpFlags) if (f.plat === i) { f.mat.color.setHex(0xffd76a); f.mat.emissive.setHex(0x996600); }
+          shellBurst(pos.x, feetY + 0.5, pos.z, false);
+          shellChime(false);
+          dollToast('🚩 チェックポイント！');
+        }
+        break;
+      }
+    }
+    const gd = Math.hypot(pos.x - ATH_GOAL.x, pos.z - ATH_GOAL.z);
+    if (gd > 4.2) athGoalArmed = true;
+    else if (athGoalArmed && gd < 2.8 && feetY > ATH_GOAL.top - 0.5) {
+      athGoalArmed = false;
+      athGoalClear();
+    }
+  }
+}
+$('athGateBtn').onclick = () => {
+  if (inW5()) {
+    if (wingMode) endWingFlight();
+    teleport(ATH_RETURN.x, ATH_RETURN.z, 0);
+    yaw = Math.PI;   // 街へ戻ったら南 (道の方) を向く
+  } else {
+    if (wingMode) endWingFlight();   // 飛んだまま入っても着陸する (エリア内は羽なし)
+    athRespawn = { x: ATH_ARRIVE.x, z: ATH_ARRIVE.z, top: 0, cp: -1 };
+    athGoalArmed = true;
+    for (const f of athCpFlags) { f.mat.color.setHex(0xb8c4d4); f.mat.emissive.setHex(0x000000); }
+    teleport(ATH_ARRIVE.x, ATH_ARRIVE.z, 0);
+    yaw = 0;   // コース (北) を向く
+    dollToast('☁️ そらアスレチック！ ⤴ジャンプで星の足場を目指そう');
+  }
+};
+// === v6.06 ATHLETIC END ===
+
 // ---------- 翼 (v5.33): 1000ptのごほうび。解放された人だけ、どこからでも飛べる ----------
 let wingMode = false, wingPhase = '', wAlt = 0, wY = 0, wUpT = 0, wPush = false;   // v5.61: wY が飛行中の絶対高度 (足元の世界Y)。wAlt は今いる場所の「立てる面」からの clearance (衝突スキップ判定用に毎フレーム再計算)。wUpT は離陸の目標高度、wPush は地形の床に押し上げられている最中か。高さは rideY に載せて全員へ中継する
 const wingInput = { u: false, d: false };
@@ -5309,7 +5761,7 @@ function updateWings(dt) {
       if (wY <= surf + 0.02) { selfStandY = surf; if (surf >= 6.9 && pos.x >= 624 && pos.x <= 656 && pos.z >= -44 && pos.z <= -6) onPlateau = true; endWingFlight(); rideY = 0; return; }   // 下降入力で面に着いたら着陸 (v5.63: 'down' 側と同じく着いた面を確定させる)
     } else {
       const minY = surf + 0.6;                 // 地形の床: これより下には行かない
-      const maxY = minY + (pos.x < -300 ? 6 : 15);   // 高さ上限は床から15m (上昇を止めるだけ。下へは引っ張らない)。v6.00: レイドエリアでは低くしか飛べない (ボスの攻撃は水平距離で届くので、空に逃げても当たる)
+      const maxY = minY + (pos.x < -300 ? 6 : (me && me.wingUp ? 25 : 15));   // v6.06: グレードアップ済みは高度上限25m   // 高さ上限は床から15m (上昇を止めるだけ。下へは引っ張らない)。v6.00: レイドエリアでは低くしか飛べない (ボスの攻撃は水平距離で届くので、空に逃げても当たる)
       if (wY < minY) wPush = true;             // 床に触れたら押し上げ開始
       let dy = cl * 3.0 * dt;
       if (wPush) dy = Math.max(dy, Math.min(3.0 * dt, surf + 1.3 - wY));   // 上昇速度の上限は入力分と合わせて 3.0m/s
@@ -5324,6 +5776,7 @@ function updateWings(dt) {
 }
 $('wingBtn').onclick = () => {
   if (!me || !me.wings) return;
+  if (inW5()) { dollToast('ここでは羽は使えない（ジャンプだけ）'); return; }   // v6.06
   if (lying) { standUpFromHammock(); return; }   // v5.68: 寝ていたらまず起きる
   if (!wingMode) {
     if (ride || balloonRide || bathing || flyBird >= 0 || craneOpen) return;
@@ -7760,7 +8213,7 @@ function doEmote(name) {
   apiAuth('/api/emote', { emote: name, x: pos.x, z: pos.z, yaw }).catch(() => {});
 }
 $('emoteRaise').onclick = () => doEmote('raise');
-$('emoteJump').onclick = () => doEmote('jump');
+$('emoteJump').onclick = () => doJump();   // v6.06: ⤴は本物ジャンプになった (NPCの跳ねエモートは見た目だけのまま)
 $('emoteBow').onclick = () => doEmote('bow');
 $('emoteJoy').onclick = () => doEmote('joy');
 $('hugBtn').onclick = () => doEmote('hug'); // v5.28: 近くの人がいる時だけ出るボタン
