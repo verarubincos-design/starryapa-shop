@@ -1,4 +1,6 @@
 // StarryApa みんなで歩けるお店 (Render用スタンドアロン版) v5.16
+// v5.54: レイドで冒険バフを消費しないように変更 (Vera指示「レイドでは消えないようにして」)。攻撃バフ (atkMult) と魚の体力バフはレイドでも従来どおり効くが、ラン終了 (吹き飛ばし・帰還・ボス撃破) で adv 側の buff / hpPts を 0 に戻す処理 (raidConsume) を無効化した。バフが消えるのは冒険エリアの山頂ボス戦開始 (consume) の時だけになる。クライアント変更なし。
+// v5.53: レイドにハートの時間回復を追加 (Vera指示「時間で自動回復にしよう」)。ラン中 (ボス生存・エリア内) は30秒に1個ずつ回復し、回復バフ (healBonus = 魚の体力バフpt/4) 1点ごとに間隔が4秒短くなる (下限8秒)。満タンの間は回復時計を現在に合わせ続け、被弾しても時計はリセットされない。回復は1ティックに最大1個まで。泉・ドリンクの仕様は変更なし。クライアント変更なし (raidSelf のハートは従来どおり /api/players で配られる)。
 // v5.52: レイドボスを大幅強化 (Vera指示「ポクテさんが勝っちゃうからボスはとても強くして」)。調整定数のみ変更: 最大HP 30000→110000、前進速度 0.55→0.80 m/s、被ダメ中の低速倍率 0.45→0.35、押し戻し 0.0035→0.0014 m/点、ボス攻撃間隔 4000→3000ms。ソロ (ポクテ連打プロファイルでも) はゲート到達で必ず敗北し、バフ×2の4人パーティで約9〜10分、3人ではほぼ不可能な想定 (検証は diag/raidsim601.mjs)。クライアント変更なし (v6.00 のまま)。
 // v5.51: レイドボス (ワールド4: 街の西・山の向こうの谷) を追加。全員で共有する1体の最強ボス (HP・前進位置・復活時刻・お姫様の居場所をサーバーが持ち、raid_state テーブルに保存して再デプロイでも戻らない)。攻撃は POST /api/raid/attack {kind: punch|beam|missile} で、サーバーが heartbeat の位置で射程・クールダウン・残弾を検証してからダメージを適用する。撃破するとエリア内にいる全員へ raid ポイント (+100pt、日次上限1) を配り、お姫様は街へ (ボス復活=撃破から3時間で檻へ戻る)。プレイヤーごとの体力 (ハート=5+魚の体力バフ) とミサイル残弾はメモリ内 (raidRuns) で、エリアを出たらラン終了として冒険バフ (攻撃・体力) を消費する。状態は /api/players の raid / raidSelf で全員へ配る (花火・気球と同じ方式)。
 // v5.50: ごほうびオリジナル人形に pochi (ポチ: 柴犬のせ兜のララフェル、白い服) を追加 (DOLL_TYPES)。人形の見た目と腕・翼の付け根はクライアント側だけ (v5.99) で、サーバーは従来どおり解放の管理だけ。
@@ -905,9 +907,11 @@ async function apiAdvDrink(body, res) { return advBuffGain(body, res, 'drink'); 
 // 押し戻され、受けている間は前進が遅くなる。ゲートラインまで押し切られたら
 // エリア内の全員が街まで吹き飛ばされ、ボスは全回復して最深部へ戻る。
 // プレイヤーの体力はハート制 (5 + 魚の体力バフ分)。ボスの攻撃 (3秒ごと・予告1秒・
-// 範囲10m) で減り、0 になった人だけが吹き飛ばされる。攻撃バフ (atkMult) と魚の
-// 体力バフはラン終了時 (吹き飛ばし・帰還・ボス撃破) に消費される (adv 側の buff /
-// hpPts を 0 に戻す)。撃破するとエリア内の全員へ raid +100pt (日次上限1)、
+// 範囲10m) で減り、0 になった人だけが吹き飛ばされる。v5.53: ハートは時間でも
+// 回復する (30秒に1個、回復バフで短縮・下限8秒)。攻撃バフ (atkMult) と魚の
+// 体力バフはレイドでも効くが、v5.54 からラン終了時 (吹き飛ばし・帰還・ボス撃破)
+// に消費されなくなった (adv 側の buff / hpPts はそのまま残る。消えるのは冒険
+// エリアの山頂ボス戦開始時だけ)。撃破するとエリア内の全員へ raid +100pt (日次上限1)、
 // お姫様は街へ行き、ボスは3時間後に復活してお姫様も檻へ戻る。
 // 調整値の検証は diag/raidsim601.mjs (v5.52: ソロはポクテ連打でもゲート到達で敗北・
 // バフ×2の4人で約9〜10分・3人ではほぼ不可能な想定)。
@@ -928,11 +932,14 @@ const RAID_RANGE = { punch: 4, beam: 14, missile: 30 };     // 射程 (水平距
 const RAID_BEAM_CD_MS = 4000;           // ビームのクールダウン (クライアント側のチャージ2秒と合わせて周期6秒)
 const RAID_PUNCH_MIN_MS = 90;           // パンチの最小間隔 (連打の上限)
 const RAID_AMMO_MAX = 5;               // ミサイルの所持上限 (補充箱で回復)
+const RAID_REGEN_BASE_MS = 30000;      // v5.53: ハート1個の回復間隔 (回復バフ0の時)
+const RAID_REGEN_PER_HEAL_MS = 4000;   // v5.53: 回復バフ1点ごとに間隔が短くなる量
+const RAID_REGEN_MIN_MS = 8000;        // v5.53: 回復間隔の下限
 const RAID_CRATE = { x: -598, z: 6 };   // ミサイル補充箱の場所
 const RAID_AREA = { x0: -672, x1: -588, z0: -16, z1: 16 };   // ワールド4の範囲 (presence 座標の判定用)
 
 let raidState = { alive: true, hp: RAID_BOSS_MAXHP, bossX: RAID_BOSS_DEEP_X, respawnAt: 0, princess: 'captive', lastHitAt: 0, teleAt: 0, nextAtkAt: 0, wipeAt: 0 };
-const raidRuns = new Map();   // loginId -> {hearts, maxHearts, ammo, beamCdUntil, punchAt} (ラン中だけ存在)
+const raidRuns = new Map();   // loginId -> {hearts, maxHearts, ammo, beamCdUntil, punchAt, lastHealAt} (ラン中だけ存在)
 const raidBlown = new Map();  // loginId -> 吹き飛ばされた時刻 (ランが消えた後もクライアントへ届くよう少し残す)
 const raidFx = [];            // 直近の攻撃エフェクト {k, f, ts} (/api/players で配って全員に同じ演出を出す)
 
@@ -952,16 +959,18 @@ function raidAtkMult(key) {   // 冒険バフ (攻撃) の合計倍率。バフ�
   const m = buffMult(advProgressOf(key).buff || 0);
   return m > 0 ? m : 1;
 }
-async function raidConsume(key) {   // ラン終了: 冒険バフ (攻撃) と魚の体力バフpt を使い切る
-  const prog = { ...advProgressOf(key) };
-  if (prog.buff || prog.hpPts) { prog.buff = 0; prog.hpPts = 0; await saveAdvProg(key, prog); }
+async function raidConsume(key) {   // v5.54: ラン終了でも冒険バフ (攻撃・魚の体力pt) は消費しない (Vera指示)。呼び出し側は従来どおり残し、ここでは何もしない
 }
 function raidStartRun(key) {
   const prog = advProgressOf(key);
   const hearts = 5 + hpHearts(prog.hpPts | 0);   // 体力バフはハート上限に変わる (v5.37 と同じ換算)
-  const run = { hearts, maxHearts: hearts, ammo: RAID_AMMO_MAX, beamCdUntil: 0, punchAt: 0 };
+  const run = { hearts, maxHearts: hearts, ammo: RAID_AMMO_MAX, beamCdUntil: 0, punchAt: 0, lastHealAt: Date.now() };   // v5.53: lastHealAt=ハート回復の時計
   raidRuns.set(key, run);
   return run;
+}
+function raidRegenMs(key) {   // v5.53: ハート1個分の回復間隔ms (回復バフが多いほど短い。下限8秒・上限30秒)
+  const heal = hpHeal(advProgressOf(key).hpPts | 0);
+  return Math.max(RAID_REGEN_MIN_MS, Math.min(RAID_REGEN_BASE_MS, RAID_REGEN_BASE_MS - RAID_REGEN_PER_HEAL_MS * heal));
 }
 function raidTrimFx() {
   const now = Date.now();
@@ -999,7 +1008,7 @@ function raidTick() {
     raidState.princess = 'captive'; raidState.respawnAt = 0; raidState.teleAt = 0; raidState.nextAtkAt = 0;
     raidSave();
   }
-  // エリアの出入り (presence の座標で判定)。出たらラン終了 → バフ消費
+  // エリアの出入り (presence の座標で判定)。出たらラン終了 (v5.54: バフは消費しない)
   let anyone = false;
   for (const [key, p] of presence) {
     if (now - p.lastSeen > PRESENCE_FRESH_MS) continue;
@@ -1008,6 +1017,19 @@ function raidTick() {
   }
   for (const key of [...raidRuns.keys()]) if (!presence.has(key)) { raidRuns.delete(key); raidConsume(key); }
   for (const [key, ts] of [...raidBlown]) if (now - ts > 60000) raidBlown.delete(key);
+  // v5.53: ハートの時間回復 (ボス生存中・エリア内に新鮮な presence がある人だけ)。
+  // 満タンの間は時計を現在に合わせ続け、被弾ではリセットしない。回復したら時計を
+  // 1間隔分だけ進める (1ティックの回復は最大1個。長い空白があっても一気に回復しない)。
+  if (raidState.alive && anyone) {
+    for (const [key, run] of raidRuns) {
+      const p = presence.get(key);
+      if (!p || now - p.lastSeen > PRESENCE_FRESH_MS || !raidInArea(p)) continue;
+      if (run.hearts >= run.maxHearts) { run.lastHealAt = now; continue; }
+      if (run.hearts <= 0) continue;   // 吹き飛ばし待ち (ハート0) の人は回復しない
+      const iv = raidRegenMs(key);
+      if (now - run.lastHealAt >= iv) { run.hearts += 1; run.lastHealAt += iv; }
+    }
+  }
   if (!raidState.alive || !anyone) return;
   // 前進 (ダメージを受けている間は遅くなる)
   const slow = (now - raidState.lastHitAt < 2000) ? RAID_BOSS_SLOW : 1;
@@ -1077,7 +1099,7 @@ async function apiRaidAttack(body, res) {
   raidFx.push({ k: kind, f: key, ts: now }); raidTrimFx();
   let added = null, points = null;
   if (raidState.hp <= 0) {
-    // 撃破: お姫様を救出。エリア内の全員へ +100pt (日次上限1)、全員のバフを消費し、お姫様は街へ
+    // 撃破: お姫様を救出。エリア内の全員へ +100pt (日次上限1)、お姫様は街へ (v5.54: バフは消費しない)
     raidState.hp = 0; raidState.alive = false;
     raidState.respawnAt = now + RAID_RESPAWN_MS;
     raidState.princess = 'town'; raidState.teleAt = 0;
