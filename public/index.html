@@ -200,7 +200,7 @@
 <div id="authScreen" class="screen">
   <div class="card">
     <h1>StarryApa</h1>
-    <div class="sub">みんなで歩ける小さなお店（v6.06）</div>
+    <div class="sub">みんなで歩ける小さなお店（v6.07）</div>
     <div class="tabs">
       <button id="tabLogin" class="active">ログイン</button>
       <button id="tabRegister">新規登録</button>
@@ -1115,7 +1115,7 @@ async function initRoom() {
   buildParadiseGateTown();   // v5.68: 楽園ゲート。v5.73: 公園の西から町の南端 (商店街の南の芝生) へ移設
   buildRaidGateTown();   // v6.00: レイドゲート (山の西のふもと)
   buildWorld4();         // v6.00: レイドエリア一式 (クライアントの部品のみ・GLBなし)
-  buildAthleticGateTown();   // v6.06: そらアスレチックゲート (遊園地の南入口の前)
+  buildAthleticGateTown();   // v6.06: そらアスレチックゲート (v6.07: 遊園地の向こう=北側へ移設)
   buildWorld5();         // v6.06: そらアスレチック一式 (クライアントの部品のみ・GLBなし)
   roomReady = true;
 }
@@ -1649,8 +1649,8 @@ const BOXES = [ // [minX, maxX, minZ, maxZ] three.js座標
   [-39.4, -30.2, -31.5, -31.3],   // 北の柵 (v5.13: 一本に戻した)
   [-39.4, -34.6, -14.65, -14.45],  // 南の柵 (ゲートより西)
   [-31.9, -30.2, -14.65, -14.45],  // 南の柵 (ゲートより東)
-  [-37.65, -36.55, -13.15, -12.05],  // v6.06: そらアスレチックゲートの柱 (西)。遊園地入口の前のアーチ
-  [-33.05, -31.95, -13.15, -12.05],  // v6.06: 同 (東)。柱の間3.5mと両脇は通れる
+  [-37.65, -36.55, -35.15, -34.05],  // v6.07: そらアスレチックゲートの柱 (西)。遊園地の北柵の向こうのアーチ (v6.06は南入口の前だった)
+  [-33.05, -31.95, -35.15, -34.05],  // v6.07: 同 (東)。柱の間3.5mと両脇は通れる
   [-39.45, -39.25, -31.4, -14.6],  // 西の柵
   [-30.35, -30.15, -31.4, -14.6],  // 東の柵
   [-37.1, -32.5, -30.1, -27.1],    // 観覧車の台
@@ -1746,6 +1746,8 @@ const REGIONS = [
   [-39.3, -30.3, -31.4, -14.0],
   // v5.13: シロノハウスの敷地 (プレイランドの西) — 山の地面・横の道の北端とつながる。v5.15: 貸家の分まで北へ延長
   [-55.6, -39.3, -38.5, -12.5],
+  // v6.07: 遊園地の北側の帯 (そらアスレチックゲート前)。西の敷地と、学校北側の芝生 (z=-31) の両方につながる。北柵の箱が遊園地への侵入は防ぐ
+  [-39.3, -29.5, -38.5, -31.0],
   // v5.13: 怪鳥飼育場 (酒屋・イクオハウスの外側) と南側の通路。v5.14: 山の地面 (z〜12.5) とつなげた
   [-50.6, -39.3, 12.5, 28.6],
   // v3.19: 山とその周りの地面
@@ -3750,6 +3752,7 @@ function renderLoop() {
     const inSir = pos.x > -46.4 && pos.x < -42.0 && pos.z > -26.2 && pos.z < -19.8;  // v5.13: シロノハウスの中
     const inRent = pos.x > -46.4 && pos.x < -42.0 && pos.z > -36.3 && pos.z < -31.3;  // v5.15: 貸家の中
     const inApa3 = pos.x > -53.1 && pos.x < -48.7 && pos.z > -26.2 && pos.z < -19.8;  // v5.26: 〈StarryApa３〉の中
+    const inAthNorth = pos.x > -39.3 && pos.x < -29.5 && pos.z > -38.5 && pos.z < -31.0;  // v6.07: 遊園地の北側 (アスレチックゲート前)。範囲が無いと真上視点に化ける
     const inWest = pos.x > -55.6 && pos.x < -39.3 && pos.z > -38.5 && pos.z < -12.5;  // v5.14: シロノハウスの敷地 (外)。範囲が無いと真上視点に化けた。v5.15: 貸家の分まで北へ。v5.26: Apa３の分まで西へ
     const inBird = pos.x > -50.6 && pos.x < -39.3 && pos.z > 12.5 && pos.z < 28.6;  // v5.14: 怪鳥飼育場と山側の通路
     const inRanch = pos.x > -4.2 && pos.x < 6.7 && pos.z > 9.4 && pos.z < 27.6;  // v5.21: 牧場の中と前
@@ -3771,7 +3774,8 @@ function renderLoop() {
     const myY = lying ? w3ClothY(lying.h, 0.5) : feetY;   // v6.06: ジャンプ中もカメラが付いてくる  // v3.19: 自分の足元の高さ (山の上ではカメラも一緒に上がる)。v4.6: 乗車中はデッキ分も。v5.68: ハンモックで寝ている時は布の高さ
     // v5.14: 新しい西エリアと飛行中は、上の表より広い範囲で上書きする (範囲外だと tMax が負になって真上視点に化ける)
     let camMinX2 = camMinX, camMaxX2 = camMaxX, camMinZ2 = camMinZ, camMaxZ2 = camMaxZ;
-    if (inRent) { camMinX2 = -46.4; camMaxX2 = -42.0; camMinZ2 = -36.3; camMaxZ2 = -31.3; }
+    if (inAthNorth) { camMinX2 = -39.5; camMaxX2 = -29.7; camMinZ2 = -38.8; camMaxZ2 = -31.2; }   // v6.07: 遊園地の北側の帯全体
+    else if (inRent) { camMinX2 = -46.4; camMaxX2 = -42.0; camMinZ2 = -36.3; camMaxZ2 = -31.3; }
     else if (inApa3) { camMinX2 = -53.1; camMaxX2 = -48.7; camMinZ2 = -26.2; camMaxZ2 = -19.8; }
     else if (inWest) { camMinX2 = -55.9; camMaxX2 = -39.0; camMinZ2 = -38.8; camMaxZ2 = -12.2; }
     else if (inBird) { camMinX2 = -50.9; camMaxX2 = -39.0; camMinZ2 = 12.2; camMaxZ2 = 28.9; }
@@ -4646,7 +4650,7 @@ setInterval(() => {
     const pb2 = $('parBtn');   // v5.68: 楽園ゲート。v5.73: 町の南端へ移設
     pb2.textContent = (PARADISE_OPEN || (me && me.isHost)) ? '🏝 楽園へ行く' : '🏝 楽園ゲート（まだ開いてない）';   // v5.69: 閉じている間はその旨を表示。v5.70: 店主には通常の「楽園へ行く」を出す
     pb2.classList.toggle('hidden', Math.hypot(pos.x - GATE_PAR_TOWN.x, pos.z - GATE_PAR_TOWN.z) > 3.2 || wingMode || flyBird >= 0 || ride || balloonRide || bathing || craneOpen);
-    const agb2 = $('athGateBtn');   // v6.06: そらアスレチックゲート (遊園地の南入口の前)。入場は全員OK
+    const agb2 = $('athGateBtn');   // v6.06: そらアスレチックゲート (v6.07: 遊園地の向こう=北側)。入場は全員OK
     agb2.textContent = '☁️ そらアスレチックへ';
     agb2.classList.toggle('hidden', Math.hypot(pos.x - GATE_ATH_TOWN.x, pos.z - GATE_ATH_TOWN.z) > 3.2 || wingMode || flyBird >= 0 || ride || balloonRide || bathing || craneOpen);
     $('hamBtn').classList.add('hidden'); $('shellBtn').classList.add('hidden'); $('juiceBtn').classList.add('hidden'); $('crabBtn').classList.add('hidden'); $('scopeBtn').classList.add('hidden'); $('slideBtn').classList.add('hidden'); $('golfBtn').classList.add('hidden'); $('golfPanel').classList.add('hidden'); $('golfPower').classList.add('hidden'); $('basketBtn').classList.add('hidden'); $('goatBtn').classList.add('hidden'); $('basketPanel').classList.add('hidden'); $('basketPower').classList.add('hidden');
@@ -5343,10 +5347,13 @@ $('raidRefillBtn').onclick = async () => {
 // 後で1000ptの羽を取ったら最初からグレードアップ済みになる。BGMは街のオルゴール版を流用
 // (bgmTrackFor は z<-300 を街トラックに落とすので変更なし)。ワールド本体はレイドと同じ
 // クライアント部品のみ (GLBなし)。
-const GATE_ATH_TOWN = { x: -34.8, z: -12.6 };   // 町側ゲート (遊園地の南入口の前・横の道のアーチ)
+// v6.07: Veraの実地テストの感想「ゲートの場所は遊園地の向こうがいいと思うｗ」で、
+// 町側ゲートを遊園地南入口の前 (-34.8,-12.6) から北柵の向こう (-34.8,-34.6) へ移設。
+// 北側の帯の歩行リージョンとカメラ範囲を追加 (西の敷地・学校北側の芝生の両方から行ける)。
+const GATE_ATH_TOWN = { x: -34.8, z: -34.6 };   // 町側ゲート (遊園地の向こう=北柵の先。観覧車・メリーゴーラウンドと同じ軸)
 const GATE_ATH_W5 = { x: 0, z: -597.4 };        // ワールド5側ゲート (スタート島の南、local (0, 2.6))
 const ATH_ARRIVE = { x: 0, z: -598.6 };         // ワールド5の到着点 (スタート島の真ん中寄り)
-const ATH_RETURN = { x: -34.8, z: -10.6 };      // 街へ戻った時の到着点 (町側ゲートの南)
+const ATH_RETURN = { x: -34.8, z: -32.6 };      // 街へ戻った時の到着点 (町側ゲートの南・北柵との間)
 const ATH_GOAL = { x: 0, z: -600, top: 14.0 };  // ゴールの星の足場 (サーバー v5.55 の検証座標と同じ)
 // 足場テーブル [localX, localZ, 上面Y, 半径, 種別] (ワールド座標は local + (0, -600))。
 // 種別: 0=通常 1=スタート島 2=チェックポイント 3=ゴール。コースは外周 (半径8.6) を
