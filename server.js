@@ -1,4 +1,5 @@
 // StarryApa みんなで歩けるお店 (Render用スタンドアロン版) v5.16
+// v5.55: そらアスレチック (ワールド5) のクリア記録と羽グレードアップを追加 (Vera承認済み仕様 2026-12-12。発端はポクテさんの「もっと高くジャンプできるようにして アスレチックを希望です」)。アカウントに wing_up を保存し、POST /api/athletic/clear で heartbeat の位置がワールド5のゴール (星の足場 (0,-600) 半径4.5m) にあることを検証してから、初回クリアでフラグを立てる (羽をまだ持っていない人も記録され、後で1000ptの羽を取ったら最初からグレードアップ済みになる)。2回目以降のクリアは athletic ポイント +5pt (日次上限3)。wingUp は /api/me と /api/players と店主パネル一覧で配る (金色の羽・飛行速度・高度上限はクライアント v6.06 側)。コースやジャンプの物理はクライアント側だけで、サーバーは位置検証と記録だけを持つ。
 // v5.54: レイドで冒険バフを消費しないように変更 (Vera指示「レイドでは消えないようにして」)。攻撃バフ (atkMult) と魚の体力バフはレイドでも従来どおり効くが、ラン終了 (吹き飛ばし・帰還・ボス撃破) で adv 側の buff / hpPts を 0 に戻す処理 (raidConsume) を無効化した。バフが消えるのは冒険エリアの山頂ボス戦開始 (consume) の時だけになる。クライアント変更なし。
 // v5.53: レイドにハートの時間回復を追加 (Vera指示「時間で自動回復にしよう」)。ラン中 (ボス生存・エリア内) は30秒に1個ずつ回復し、回復バフ (healBonus = 魚の体力バフpt/4) 1点ごとに間隔が4秒短くなる (下限8秒)。満タンの間は回復時計を現在に合わせ続け、被弾しても時計はリセットされない。回復は1ティックに最大1個まで。泉・ドリンクの仕様は変更なし。クライアント変更なし (raidSelf のハートは従来どおり /api/players で配られる)。
 // v5.52: レイドボスを大幅強化 (Vera指示「ポクテさんが勝っちゃうからボスはとても強くして」)。調整定数のみ変更: 最大HP 30000→110000、前進速度 0.55→0.80 m/s、被ダメ中の低速倍率 0.45→0.35、押し戻し 0.0035→0.0014 m/点、ボス攻撃間隔 4000→3000ms。ソロ (ポクテ連打プロファイルでも) はゲート到達で必ず敗北し、バフ×2の4人パーティで約9〜10分、3人ではほぼ不可能な想定 (検証は diag/raidsim601.mjs)。クライアント変更なし (v6.00 のまま)。
@@ -110,6 +111,7 @@ async function storeInit() {
     await pool.query('ALTER TABLE accounts ADD COLUMN IF NOT EXISTS doll TEXT'); // v5.29: オリジナル人形の解放
     await pool.query('ALTER TABLE accounts ADD COLUMN IF NOT EXISTS wings BOOLEAN DEFAULT FALSE'); // v5.30: 翼の解放
     await pool.query('ALTER TABLE accounts ADD COLUMN IF NOT EXISTS adv BOOLEAN DEFAULT FALSE'); // v5.33: 冒険ワールドの解放
+    await pool.query('ALTER TABLE accounts ADD COLUMN IF NOT EXISTS wing_up BOOLEAN DEFAULT FALSE'); // v5.55: 羽グレードアップ (そらアスレチック初回クリア)
     await pool.query(`CREATE TABLE IF NOT EXISTS adv_progress (
       login_id TEXT PRIMARY KEY,
       cave BOOLEAN NOT NULL DEFAULT FALSE,
@@ -130,7 +132,7 @@ async function storeInit() {
       accounts.set(row.login_id, {
         loginId: row.login_name, salt: row.salt, hash: row.hash,
         displayName: row.display_name, avatarType: row.avatar_type,
-        avatarColor: row.avatar_color, isHost: row.is_host, doll: row.doll || null, wings: !!row.wings, adv: !!row.adv,
+        avatarColor: row.avatar_color, isHost: row.is_host, doll: row.doll || null, wings: !!row.wings, adv: !!row.adv, wingUp: !!row.wing_up,
         createdAt: Number(row.created_at)
       });
     }
@@ -166,10 +168,10 @@ async function storeInit() {
 async function storeSaveAccount(a) {
   if (!pool) { saveData(); return; }
   await pool.query(
-    `INSERT INTO accounts (login_id, login_name, salt, hash, display_name, avatar_type, avatar_color, is_host, created_at, doll, wings, adv)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+    `INSERT INTO accounts (login_id, login_name, salt, hash, display_name, avatar_type, avatar_color, is_host, created_at, doll, wings, adv, wing_up)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
     [a.loginId.toLowerCase(), a.loginId, a.salt, a.hash, a.displayName,
-     a.avatarType, a.avatarColor, !!a.isHost, a.createdAt, a.doll || null, !!a.wings, !!a.adv]
+     a.avatarType, a.avatarColor, !!a.isHost, a.createdAt, a.doll || null, !!a.wings, !!a.adv, !!a.wingUp]
   );
 }
 
@@ -235,6 +237,7 @@ const POINT_RULES = {
   basket:    { pts: 3,  cap: 10 },   // v5.49: 楽園島のバスケットシュートのゴール (クライアント v5.96 が申告)
   goat:      { pts: 1,  cap: 20 },   // v5.49: 楽園島のヤギなでなで (クライアント v5.96 が申告)
   raid:      { pts: 100, cap: 1 },   // v5.51: レイドボス撃破でエリア内の全員へ (サーバー側で付与。EARN_KINDS にも入れてあるが通常は /api/raid/attack の撃破処理から呼ばれる)
+  athletic:  { pts: 5,  cap: 3 },   // v5.55: そらアスレチックの2回目以降のクリア (サーバー側で位置検証してから付与。EARN_KINDS には入れない)
   adv_clear: { pts: 300, cap: 1 },   // v5.35: 冒険制覇ボーナス。呼ばれるのは cleared の false→true 遷移時だけなので一生に1回。cap は二重付与への保険。v5.39: 100→300 に訂正
   adv_replay: { pts: 100, cap: Infinity }   // v5.35: リプレイ制覇ボーナス。日次上限なし (リプレイ自体が解放者限定なのでインフレの心配なし)。v5.39: 20→100 に訂正
 };
@@ -297,7 +300,7 @@ async function pointsAll() {
     for (const row of r.rows) totals.set(row.login_id, row.pts);
   }
   const list = [];
-  for (const [key, a] of accounts) list.push({ name: a.displayName, loginId: a.loginId, points: totals.get(key) || 0, doll: a.doll || null, wings: !!(a.wings || a.isHost), adv: !!(a.adv || a.isHost), isHost: !!a.isHost });   // v5.32: 店主パネル用に解放状態も返す / v5.33: 冒険の解放状態も追加
+  for (const [key, a] of accounts) list.push({ name: a.displayName, loginId: a.loginId, points: totals.get(key) || 0, doll: a.doll || null, wings: !!(a.wings || a.isHost), adv: !!(a.adv || a.isHost), wingUp: !!a.wingUp, isHost: !!a.isHost });   // v5.32: 店主パネル用に解放状態も返す / v5.33: 冒険の解放状態も追加 / v5.55: 羽グレードアップも
   list.sort((a, b) => b.points - a.points);
   return list;
 }
@@ -373,7 +376,7 @@ function hashPw(pw, salt) {
   return crypto.pbkdf2Sync(pw, salt, 100000, 32, 'sha256').toString('hex');
 }
 function publicAccount(a) {
-  return { loginId: a.loginId, displayName: a.displayName, avatarType: a.avatarType, avatarColor: a.avatarColor, isHost: a.isHost, doll: a.doll || null, wings: !!(a.wings || a.isHost), adv: !!(a.adv || a.isHost), advCleared: advProgressOf(a.loginId.toLowerCase()).cleared };   // v5.30: 店主は最初から翼あり / v5.33: 冒険も店主は最初から解放 / v5.34: 制覇フラグ (進化ミニオン用)
+  return { loginId: a.loginId, displayName: a.displayName, avatarType: a.avatarType, avatarColor: a.avatarColor, isHost: a.isHost, doll: a.doll || null, wings: !!(a.wings || a.isHost), adv: !!(a.adv || a.isHost), wingUp: !!a.wingUp, advCleared: advProgressOf(a.loginId.toLowerCase()).cleared };   // v5.30: 店主は最初から翼あり / v5.33: 冒険も店主は最初から解放 / v5.34: 制覇フラグ (進化ミニオン用) / v5.55: 羽グレードアップ (店主もコースをクリアして取る)
 }
 function authOf(body) {
   if (!body || !body.token) return null;
@@ -397,7 +400,7 @@ async function apiRegister(body, res) {
   const salt = crypto.randomBytes(16).toString('hex');
   const account = {
     loginId, salt, hash: hashPw(password, salt), displayName, avatarType, avatarColor,
-    isHost: key === 'vera', doll: null, wings: false, adv: false, createdAt: Date.now()
+    isHost: key === 'vera', doll: null, wings: false, adv: false, wingUp: false, createdAt: Date.now()
   };
   accounts.set(key, account);
   try {
@@ -476,7 +479,7 @@ function apiPlayers(body, res) {
     if (!acc) continue;
     list.push({
       id: key, name: acc.displayName, avatarType: acc.avatarType, avatarColor: acc.avatarColor,
-      isHost: acc.isHost, wings: !!(acc.wings || acc.isHost), adv: !!(acc.adv || acc.isHost), advCleared: advProgressOf(key).cleared, x: p.x, z: p.z, yaw: p.yaw, ry: p.ry || 0,
+      isHost: acc.isHost, wings: !!(acc.wings || acc.isHost), adv: !!(acc.adv || acc.isHost), wingUp: !!acc.wingUp, advCleared: advProgressOf(key).cleared, x: p.x, z: p.z, yaw: p.yaw, ry: p.ry || 0,   // v5.55: wingUp (金色の羽の表示用)
       joinedAt: p.joinedAt, emote: p.emote, emoteAt: p.emoteAt, lie: p.lie || 0
     });
   }
@@ -1130,6 +1133,34 @@ async function apiRaidRefill(body, res) {
   return sendJson(res, 200, { ok: true, raidSelf: raidSelfOf(key) });
 }
 
+// v5.55: そらアスレチック (ワールド5) のゴール申告。heartbeat の位置がゴールの星の足場
+// (0,-600) の半径4.5m以内にある時だけ受け付ける。初回クリアで wing_up を立て (羽の
+// グレードアップ。羽未所持でも記録され、後で羽を取ったら最初から金色になる)、
+// 2回目以降は athletic ポイント +5pt (日次上限3)。断る時は理由を返す (クライアントが表示)。
+const ATH_GOAL = { x: 0, z: -600, r: 4.5 };
+async function apiAthleticClear(body, res) {
+  const a = authOf(body);
+  if (!a) return sendJson(res, 401, { authFailed: true });
+  const key = a.loginId.toLowerCase();
+  const p = presence.get(key);
+  if (!p || Date.now() - p.lastSeen > PRESENCE_FRESH_MS) return sendJson(res, 400, { error: '位置が確認できないみたい' });
+  if (p.z >= -300 || Math.hypot(p.x - ATH_GOAL.x, p.z - ATH_GOAL.z) > ATH_GOAL.r) {
+    return sendJson(res, 400, { error: 'ゴールにいないみたい' });
+  }
+  const first = !a.wingUp;
+  if (first) {
+    a.wingUp = true;
+    if (pool) {
+      try { await pool.query('UPDATE accounts SET wing_up = TRUE WHERE login_id = $1', [key]); }
+      catch (e) { console.error('羽グレードアップのDB保存に失敗:', e.message); }
+    } else saveData();
+    const total = await pointsOf(key);
+    return sendJson(res, 200, { ok: true, first: true, wingUp: true, added: 0, total });
+  }
+  const pts = await awardPoints(key, 'athletic');
+  return sendJson(res, 200, { ok: true, first: false, wingUp: true, added: pts.added, total: pts.total });
+}
+
 async function apiPointsAll(body, res) {
   const a = authOf(body);
   if (!a) return sendJson(res, 401, { authFailed: true });
@@ -1159,7 +1190,8 @@ const API = {
   '/api/points/all': apiPointsAll, '/api/avatar/set': apiAvatarSet, '/api/doll/grant': apiDollGrant, '/api/wings/grant': apiWingsGrant,
   '/api/adv/grant': apiAdvGrant, '/api/adv/state': apiAdvState, '/api/adv/touch': apiAdvTouch, '/api/adv/boss': apiAdvBoss, '/api/adv/fish': apiAdvFish,
   '/api/adv/replay-clear': apiAdvReplayClear, '/api/adv/replay-stage': apiAdvReplayStage, '/api/adv/replay-boss': apiAdvReplayBoss, '/api/adv/replay-reset': apiAdvReplayReset, '/api/adv/pray': apiAdvPray, '/api/adv/care': apiAdvCare, '/api/adv/drink': apiAdvDrink,
-  '/api/raid/attack': apiRaidAttack, '/api/raid/refill': apiRaidRefill   // v5.51: レイドボス
+  '/api/raid/attack': apiRaidAttack, '/api/raid/refill': apiRaidRefill,   // v5.51: レイドボス
+  '/api/athletic/clear': apiAthleticClear   // v5.55: そらアスレチックのクリア申告
 };
 
 // ---------- HTTP ----------
