@@ -1,4 +1,5 @@
 // StarryApa みんなで歩けるお店 (Render用スタンドアロン版) v5.16
+// v5.60: 静的アセットのキャッシュを長くした (Vera 2026-12-13「これWiFiないとできないくらい重いのかな」)。街GLB 18.5MB等は初回ダウンロードが重く、従来 max-age=3600 (1時間) だと外出先のスマホ回線で毎回取り直しになっていた。ルール: HTML は no-cache のまま (新版がすぐ届く)。?v= 付きURLの GLB/MP3/画像は30日+immutable (中身を変えたらクライアント側で ?v= を上げること)。?v= 無しの GLB/MP3 は30日 (immutable なし)。?v= 無しの画像とその他は1日。
 // v5.59: お姫様の救出を「一緒に歩いて街へ」に変更 (Vera 2026-12-13「助けたら一緒に歩いて町へ行くんじゃないのか」、仕様承認済み)。撃破してもお姫様は檻に残り (rescued)、檻に近づいた人を追って歩き (following、位置はサーバーが計算して raid ポールで配る)、その人がゲートから街へ出たら街の散歩 (town) に移る。ボス復活で檻 (captive) に戻るのは従来どおり。following の位置はメモリだけ (再起動したら rescued=檻に戻る)。
 // v5.58: レイドの力の泉は攻撃バフではなくハート回復に変更 (Vera 2026-12-13「ちょっと強くなりすぎかな」「ハート回復だけ多くしたいんだよね」→ 1回でハート+1、クールダウン5秒)。冒険の湧き水は攻撃バフ+0.5・180秒のまま。ハート満タン時は理由つき400でクールダウンを消費しない。
 // v5.57: レイドエリアの力の泉のクールダウンを180秒→5秒に (Vera希望 2026-12-13「レイドエリアの力の泉のクールタイムをぐっと短くして」→「５秒」)。冒険の湧き水は180秒のまま。判定は heartbeat の位置 (ワールド4 x<-300) で行い、レスポンスに cdSec を載せてクライアントの表示クールダウンも合わせる。
@@ -1312,7 +1313,14 @@ const MIME = {
   '.mp3': 'audio/mpeg'
 };
 
-function serveStatic(req, res, urlPath) {
+// v5.60: キャッシュ方針 (上のヘッダーコメント参照)。versioned = URLに ?v= が付いている
+function cacheControlFor(ext, versioned) {
+  if (ext === '.html') return 'no-cache';
+  if (ext === '.glb' || ext === '.mp3') return versioned ? 'public, max-age=2592000, immutable' : 'public, max-age=2592000';
+  if (ext === '.png' || ext === '.jpg') return versioned ? 'public, max-age=2592000, immutable' : 'public, max-age=86400';
+  return 'public, max-age=86400';
+}
+function serveStatic(req, res, urlPath, urlSearch) {
   let p = decodeURIComponent(urlPath);
   if (p === '/') p = '/index.html';
   const file = path.normalize(path.join(PUBLIC, p));
@@ -1323,7 +1331,7 @@ function serveStatic(req, res, urlPath) {
     res.writeHead(200, {
       'Content-Type': MIME[ext] || 'application/octet-stream',
       'Content-Length': st.size,
-      'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=3600'
+      'Cache-Control': cacheControlFor(ext, /[?&]v=/.test(urlSearch || ''))   // v5.60
     });
     fs.createReadStream(file).pipe(res);
   });
@@ -1344,7 +1352,7 @@ const server = http.createServer((req, res) => {
     });
     return;
   }
-  if (req.method === 'GET') return serveStatic(req, res, u.pathname);
+  if (req.method === 'GET') return serveStatic(req, res, u.pathname, u.search);   // v5.60: ?v= の有無でキャッシュを変える
   res.writeHead(405); res.end();
 });
 
