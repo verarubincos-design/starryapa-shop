@@ -1,4 +1,6 @@
 // StarryApa みんなで歩けるお店 (Render用スタンドアロン版) v5.16
+// v5.58: レイドの力の泉は攻撃バフではなくハート回復に変更 (Vera 2026-12-13「ちょっと強くなりすぎかな」「ハート回復だけ多くしたいんだよね」→ 1回でハート+1、クールダウン5秒)。冒険の湧き水は攻撃バフ+0.5・180秒のまま。ハート満タン時は理由つき400でクールダウンを消費しない。
+// v5.57: レイドエリアの力の泉のクールダウンを180秒→5秒に (Vera希望 2026-12-13「レイドエリアの力の泉のクールタイムをぐっと短くして」→「５秒」)。冒険の湧き水は180秒のまま。判定は heartbeat の位置 (ワールド4 x<-300) で行い、レスポンスに cdSec を載せてクライアントの表示クールダウンも合わせる。
 // v5.56: 街のベッドで寝るのんびりポイント bed (+1pt、日次上限20) を POINT_RULES と EARN_KINDS に追加 (Veraの希望「街の各ベッドに寝れるようにならないかな」「寝ると少しポイントも入る」2026-12-13)。寝姿・ベッド位置はクライアント v6.09 側で、サーバーは従来どおり日次キャップだけを数える (ハンモックと同じ)。
 // v5.55: そらアスレチック (ワールド5) のクリア記録と羽グレードアップを追加 (Vera承認済み仕様 2026-12-12。発端はポクテさんの「もっと高くジャンプできるようにして アスレチックを希望です」)。アカウントに wing_up を保存し、POST /api/athletic/clear で heartbeat の位置がワールド5のゴール (星の足場 (0,-600) 半径4.5m) にあることを検証してから、初回クリアでフラグを立てる (羽をまだ持っていない人も記録され、後で1000ptの羽を取ったら最初からグレードアップ済みになる)。2回目以降のクリアは athletic ポイント +5pt (日次上限3)。wingUp は /api/me と /api/players と店主パネル一覧で配る (金色の羽・飛行速度・高度上限はクライアント v6.06 側)。コースやジャンプの物理はクライアント側だけで、サーバーは位置検証と記録だけを持つ。
 // v5.54: レイドで冒険バフを消費しないように変更 (Vera指示「レイドでは消えないようにして」)。攻撃バフ (atkMult) と魚の体力バフはレイドでも従来どおり効くが、ラン終了 (吹き飛ばし・帰還・ボス撃破) で adv 側の buff / hpPts を 0 に戻す処理 (raidConsume) を無効化した。バフが消えるのは冒険エリアの山頂ボス戦開始 (consume) の時だけになる。クライアント変更なし。
@@ -877,6 +879,7 @@ async function apiAdvFish(body, res) {
 const PRAY_COOLDOWN_MS = 30000;
 const CARE_COOLDOWN_MS = 20000;
 const DRINK_COOLDOWN_MS = 180000;
+const RAID_DRINK_COOLDOWN_MS = 5000;   // v5.57: レイドの力の泉だけ5秒
 const prayAt = new Map();   // loginId -> 最後にお参りした時刻
 const careAt = new Map();   // loginId -> 最後に世話した時刻
 const drinkAt = new Map();   // loginId -> 最後に湧き水を飲んだ時刻
@@ -891,15 +894,30 @@ async function advBuffGain(body, res, kind) {
   const key = a.loginId.toLowerCase();
   const cfg = BUFF_GAINS[kind];
   const table = cfg.table;
-  const cd = cfg.cd;
+  let cd = cfg.cd;
   const now = Date.now();
+  if (kind === 'drink') {
+    const pr = presence.get(key);
+    if (pr && pr.x < -300) {
+      // v5.58: レイドの力の泉はハート+1 (5秒クールダウン)。攻撃バフは増えない
+      const run = raidRuns.get(key);
+      if (!run || run.hearts <= 0) return sendJson(res, 400, { error: '今は飲めないよ' });
+      if (run.hearts >= run.maxHearts) return sendJson(res, 400, { error: 'ハートは満タンだよ' });
+      const leftR = RAID_DRINK_COOLDOWN_MS - (now - (table.get(key) || 0));
+      if (leftR > 0) return sendJson(res, 429, { error: 'cooldown', retryAfterSec: Math.ceil(leftR / 1000) });
+      table.set(key, now);
+      run.hearts += 1;
+      const progR = advProgressOf(key);
+      return sendJson(res, 200, { ok: true, healed: true, hearts: run.hearts, maxHearts: run.maxHearts, buff: buffMult(progR.buff || 0), cdSec: Math.round(RAID_DRINK_COOLDOWN_MS / 1000), progress: pubAdvProg(progR) });
+    }
+  }
   const left = cd - (now - (table.get(key) || 0));
   if (left > 0) return sendJson(res, 429, { error: 'cooldown', retryAfterSec: Math.ceil(left / 1000) });
   table.set(key, now);
   const prog = { ...advProgressOf(key) };
   prog.buff = Math.round(((prog.buff || 0) + cfg.gain) * 100) / 100;
   await saveAdvProg(key, prog);
-  return sendJson(res, 200, { ok: true, buff: buffMult(prog.buff), progress: pubAdvProg(prog) });
+  return sendJson(res, 200, { ok: true, buff: buffMult(prog.buff), cdSec: Math.round(cd / 1000), progress: pubAdvProg(prog) });   // v5.57: cdSec でクライアント表示を合わせる
 }
 async function apiAdvPray(body, res) { return advBuffGain(body, res, 'pray'); }
 async function apiAdvCare(body, res) { return advBuffGain(body, res, 'care'); }
