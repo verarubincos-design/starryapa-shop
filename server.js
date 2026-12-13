@@ -1,4 +1,5 @@
 // StarryApa みんなで歩けるお店 (Render用スタンドアロン版) v5.16
+// v5.59: お姫様の救出を「一緒に歩いて街へ」に変更 (Vera 2026-12-13「助けたら一緒に歩いて町へ行くんじゃないのか」、仕様承認済み)。撃破してもお姫様は檻に残り (rescued)、檻に近づいた人を追って歩き (following、位置はサーバーが計算して raid ポールで配る)、その人がゲートから街へ出たら街の散歩 (town) に移る。ボス復活で檻 (captive) に戻るのは従来どおり。following の位置はメモリだけ (再起動したら rescued=檻に戻る)。
 // v5.58: レイドの力の泉は攻撃バフではなくハート回復に変更 (Vera 2026-12-13「ちょっと強くなりすぎかな」「ハート回復だけ多くしたいんだよね」→ 1回でハート+1、クールダウン5秒)。冒険の湧き水は攻撃バフ+0.5・180秒のまま。ハート満タン時は理由つき400でクールダウンを消費しない。
 // v5.57: レイドエリアの力の泉のクールダウンを180秒→5秒に (Vera希望 2026-12-13「レイドエリアの力の泉のクールタイムをぐっと短くして」→「５秒」)。冒険の湧き水は180秒のまま。判定は heartbeat の位置 (ワールド4 x<-300) で行い、レスポンスに cdSec を載せてクライアントの表示クールダウンも合わせる。
 // v5.56: 街のベッドで寝るのんびりポイント bed (+1pt、日次上限20) を POINT_RULES と EARN_KINDS に追加 (Veraの希望「街の各ベッドに寝れるようにならないかな」「寝ると少しポイントも入る」2026-12-13)。寝姿・ベッド位置はクライアント v6.09 側で、サーバーは従来どおり日次キャップだけを数える (ハンモックと同じ)。
@@ -159,6 +160,10 @@ async function storeInit() {
       raidState.bossX = Number(r0.boss_x);
       raidState.respawnAt = Number(r0.respawn_at);
       raidState.princess = r0.princess || 'captive';
+      // v5.59: following の位置はメモリだけなので、再起動したら檻で待つ rescued に戻す。
+      // ボス生存中は必ず captive、撃破済みで captive のままなら rescued として扱う。
+      if (raidState.alive) raidState.princess = 'captive';
+      else if (raidState.princess === 'following' || raidState.princess === 'captive') raidState.princess = 'rescued';
     }
     console.log('DB接続OK: アカウント ' + r.rows.length + ' 件を読み込みました');
   } catch (e) {
@@ -960,11 +965,20 @@ const RAID_REGEN_PER_HEAL_MS = 4000;   // v5.53: 回復バフ1点ごとに間隔
 const RAID_REGEN_MIN_MS = 8000;        // v5.53: 回復間隔の下限
 const RAID_CRATE = { x: -598, z: 6 };   // ミサイル補充箱の場所
 const RAID_AREA = { x0: -672, x1: -588, z0: -16, z1: 16 };   // ワールド4の範囲 (presence 座標の判定用)
+// v5.59: お姫様の護送 (rescued=檻で待つ / following=ついて歩く / town=街の散歩 / captive=囚われ)
+const RAID_CAGE_S = { x: -664, z: 0 };            // お姫様の檻 (クライアント RAID_CAGE と同じ)
+const PRINCESS_MEET_R = 3;                        // 檻にこの距離まで近づくと出てきてついてくる
+const PRINCESS_FOLLOW_DIST = 1.0;                 // プレイヤーの後ろこの距離を歩く
+const PRINCESS_SPEED = 2.6;                       // 歩く速さ m/s (歩き2.3より少し速い)
+const PRINCESS_SPEED_MAX = 7;                     // 離れた時の急ぎ足の上限 m/s
+const PRINCESS_TELEPORT_GAP = 25;                 // これ以上離れたらプレイヤーのそばへ追いつく
 
 let raidState = { alive: true, hp: RAID_BOSS_MAXHP, bossX: RAID_BOSS_DEEP_X, respawnAt: 0, princess: 'captive', lastHitAt: 0, teleAt: 0, nextAtkAt: 0, wipeAt: 0 };
 const raidRuns = new Map();   // loginId -> {hearts, maxHearts, ammo, beamCdUntil, punchAt, lastHealAt} (ラン中だけ存在)
 const raidBlown = new Map();  // loginId -> 吹き飛ばされた時刻 (ランが消えた後もクライアントへ届くよう少し残す)
 const raidFx = [];            // 直近の攻撃エフェクト {k, f, ts} (/api/players で配って全員に同じ演出を出す)
+let princessPos = { x: RAID_CAGE_S.x, z: RAID_CAGE_S.z };   // v5.59: お姫様の位置 (メモリだけ。再起動で檻に戻る)
+let princessTarget = null;    // v5.59: 今ついて行っている人の loginId (小文字)
 
 async function raidSave() {
   if (!pool) return;   // DBが無い環境ではメモリ内だけ (従来のフォールバックと同じ扱い)
@@ -1008,6 +1022,8 @@ function raidPublic() {   // /api/players で全員へ配る共有状態
     bossX: Math.round(raidState.bossX * 10) / 10,
     respawnLeft: raidState.alive ? 0 : Math.max(0, Math.ceil((raidState.respawnAt - now) / 1000)),
     princess: raidState.princess,
+    princessX: Math.round(princessPos.x * 10) / 10,   // v5.59: 護送中の位置 (rescued/following で意味を持つ)
+    princessZ: Math.round(princessPos.z * 10) / 10,
     teleLeft: raidState.teleAt ? Math.max(0, raidState.teleAt + RAID_BOSS_TELE_MS - now) : -1,
     wipeAt: raidState.wipeAt || 0,
     fx: raidFx.filter(f => now - f.ts < 900)
@@ -1023,12 +1039,73 @@ function raidSelfOf(key) {   // /api/players で本人へだけ配る自分の�
     blownAt: raidBlown.get(key) || 0
   };
 }
+function raidPrincessTick(now) {   // v5.59: お姫様の護送 (raidTick の250msごとに呼ばれる)
+  const st = raidState.princess;
+  if (st !== 'rescued' && st !== 'following') return;
+  if (raidState.alive) {   // 念のため: ボス生存中は檻の中
+    raidState.princess = 'captive'; princessPos = { x: RAID_CAGE_S.x, z: RAID_CAGE_S.z }; princessTarget = null;
+    raidSave(); return;
+  }
+  // エリア内にいる新鮮な presence の一覧
+  const inArea = [];
+  for (const [key, p] of presence) {
+    if (now - p.lastSeen > PRESENCE_FRESH_MS) continue;
+    if (raidInArea(p)) inArea.push([key, p]);
+  }
+  if (st === 'rescued') {
+    princessPos = { x: RAID_CAGE_S.x, z: RAID_CAGE_S.z };
+    // 檻に近づいた人がいたら出てきて、その人について歩き始める
+    let best = null, bestD = PRINCESS_MEET_R;
+    for (const [key, p] of inArea) {
+      const d = Math.hypot(p.x - RAID_CAGE_S.x, p.z - RAID_CAGE_S.z);
+      if (d <= bestD) { bestD = d; best = key; }
+    }
+    if (best) {
+      raidState.princess = 'following'; princessTarget = best;
+      raidSave();
+    }
+    return;
+  }
+  // following: ついて行っていた人が新鮮な presence のままエリア外 (街) へ出たら護送完了。
+  // 切断 (presence が古い/無い) の場合は街へは行かず、エリア内の別の一番近い人に乗り換える。
+  // 誰もいなければその場で待つ (誰か入ってきたらその人について行く)。
+  const prevP = princessTarget ? presence.get(princessTarget) : null;
+  if (prevP && now - prevP.lastSeen <= PRESENCE_FRESH_MS && !raidInArea(prevP)) {
+    raidState.princess = 'town'; princessTarget = null;
+    raidSave();
+    return;
+  }
+  if (!inArea.length) return;   // 待機 (位置はそのまま)
+  // 一番近い人について行く (乗り換えは自然に起きる)
+  let bestKey = null, bestP = null, bestD = Infinity;
+  for (const [key, p] of inArea) {
+    const d = Math.hypot(p.x - princessPos.x, p.z - princessPos.z);
+    if (d < bestD) { bestD = d; bestKey = key; bestP = p; }
+  }
+  princessTarget = bestKey;
+  const dx = bestP.x - princessPos.x, dz = bestP.z - princessPos.z;
+  const dist = Math.hypot(dx, dz);
+  if (dist > PRINCESS_TELEPORT_GAP) {
+    // 置いていかれたらプレイヤーの少し後ろへ追いつく (永久に取り残されないため)
+    princessPos = { x: bestP.x - (dx / dist) * 1.5, z: bestP.z - (dz / dist) * 1.5 };
+  } else if (dist > PRINCESS_FOLLOW_DIST) {
+    // プレイヤーの後ろ PRINCESS_FOLLOW_DIST の地点へ歩く。離れるほど急ぐ (上限あり)
+    const gap = dist - PRINCESS_FOLLOW_DIST;
+    const speed = Math.min(PRINCESS_SPEED + Math.max(0, gap - 3) * 0.8, PRINCESS_SPEED_MAX);
+    const step = Math.min(gap, speed * 0.25);   // raidTick は250ms間隔
+    princessPos = { x: princessPos.x + (dx / dist) * step, z: princessPos.z + (dz / dist) * step };
+  }
+  // 谷の外へは出ない (ゲートの手前で止まる。街へは状態遷移で移る)
+  princessPos.x = Math.max(RAID_AREA.x0 + 2, Math.min(-594, princessPos.x));
+  princessPos.z = Math.max(-13, Math.min(13, princessPos.z));
+}
 function raidTick() {
   const now = Date.now();
   // 復活時刻が来たらボスが戻り、お姫様も檻へ帰る
   if (!raidState.alive && raidState.respawnAt && now >= raidState.respawnAt) {
     raidState.alive = true; raidState.hp = RAID_BOSS_MAXHP; raidState.bossX = RAID_BOSS_DEEP_X;
     raidState.princess = 'captive'; raidState.respawnAt = 0; raidState.teleAt = 0; raidState.nextAtkAt = 0;
+    princessPos = { x: RAID_CAGE_S.x, z: RAID_CAGE_S.z }; princessTarget = null;   // v5.59
     raidSave();
   }
   // エリアの出入り (presence の座標で判定)。出たらラン終了 (v5.54: バフは消費しない)
@@ -1053,6 +1130,7 @@ function raidTick() {
       if (now - run.lastHealAt >= iv) { run.hearts += 1; run.lastHealAt += iv; }
     }
   }
+  raidPrincessTick(now);   // v5.59: ボス撃破後もお姫様の護送は進める
   if (!raidState.alive || !anyone) return;
   // 前進 (ダメージを受けている間は遅くなる)
   const slow = (now - raidState.lastHitAt < 2000) ? RAID_BOSS_SLOW : 1;
@@ -1122,10 +1200,12 @@ async function apiRaidAttack(body, res) {
   raidFx.push({ k: kind, f: key, ts: now }); raidTrimFx();
   let added = null, points = null;
   if (raidState.hp <= 0) {
-    // 撃破: お姫様を救出。エリア内の全員へ +100pt (日次上限1)、お姫様は街へ (v5.54: バフは消費しない)
+    // 撃破: エリア内の全員へ +100pt (日次上限1)。お姫様は檻に残り、迎えに来た人と
+    // 一緒に歩いて街へ行く (v5.59。v5.54: バフは消費しない)
     raidState.hp = 0; raidState.alive = false;
     raidState.respawnAt = now + RAID_RESPAWN_MS;
-    raidState.princess = 'town'; raidState.teleAt = 0;
+    raidState.princess = 'rescued'; raidState.teleAt = 0;
+    princessPos = { x: RAID_CAGE_S.x, z: RAID_CAGE_S.z }; princessTarget = null;
     for (const [k2, p2] of presence) {
       if (now - p2.lastSeen > PRESENCE_FRESH_MS || !raidInArea(p2)) continue;
       const r = await awardPoints(k2, 'raid');
