@@ -1,4 +1,5 @@
 // StarryApa みんなで歩けるお店 (Render用スタンドアロン版) v5.16
+// v5.56: 街のベッドで寝るのんびりポイント bed (+1pt、日次上限20) を POINT_RULES と EARN_KINDS に追加 (Veraの希望「街の各ベッドに寝れるようにならないかな」「寝ると少しポイントも入る」2026-12-13)。寝姿・ベッド位置はクライアント v6.09 側で、サーバーは従来どおり日次キャップだけを数える (ハンモックと同じ)。
 // v5.55: そらアスレチック (ワールド5) のクリア記録と羽グレードアップを追加 (Vera承認済み仕様 2026-12-12。発端はポクテさんの「もっと高くジャンプできるようにして アスレチックを希望です」)。アカウントに wing_up を保存し、POST /api/athletic/clear で heartbeat の位置がワールド5のゴール (星の足場 (0,-600) 半径4.5m) にあることを検証してから、初回クリアでフラグを立てる (羽をまだ持っていない人も記録され、後で1000ptの羽を取ったら最初からグレードアップ済みになる)。2回目以降のクリアは athletic ポイント +5pt (日次上限3)。wingUp は /api/me と /api/players と店主パネル一覧で配る (金色の羽・飛行速度・高度上限はクライアント v6.06 側)。コースやジャンプの物理はクライアント側だけで、サーバーは位置検証と記録だけを持つ。
 // v5.54: レイドで冒険バフを消費しないように変更 (Vera指示「レイドでは消えないようにして」)。攻撃バフ (atkMult) と魚の体力バフはレイドでも従来どおり効くが、ラン終了 (吹き飛ばし・帰還・ボス撃破) で adv 側の buff / hpPts を 0 に戻す処理 (raidConsume) を無効化した。バフが消えるのは冒険エリアの山頂ボス戦開始 (consume) の時だけになる。クライアント変更なし。
 // v5.53: レイドにハートの時間回復を追加 (Vera指示「時間で自動回復にしよう」)。ラン中 (ボス生存・エリア内) は30秒に1個ずつ回復し、回復バフ (healBonus = 魚の体力バフpt/4) 1点ごとに間隔が4秒短くなる (下限8秒)。満タンの間は回復時計を現在に合わせ続け、被弾しても時計はリセットされない。回復は1ティックに最大1個まで。泉・ドリンクの仕様は変更なし。クライアント変更なし (raidSelf のハートは従来どおり /api/players で配られる)。
@@ -227,6 +228,7 @@ const POINT_RULES = {
   shell_rare:{ pts: 10, cap: 2 },    // v5.40: 楽園島の星の貝
   flower:    { pts: 1, cap: 20 },    // v5.41: 楽園島の花畑を歩く (クライアントが10秒に1回送る)。v5.42: 上限 10→20
   hammock:   { pts: 1, cap: 20 },    // v5.41: ハンモックで寝る (同15秒に1回)。v5.42: 上限 10→20
+  bed:       { pts: 1, cap: 20 },    // v5.56: 街のベッドで寝る (クライアントが15秒に1回送る)
   swim:      { pts: 1, cap: 20 },    // v5.41: 泳ぐ (同10秒に1回。楽園の海/ラグーンと冒険の湖)。v5.42: 上限 10→20
   scope:     { pts: 1, cap: 20 },    // v5.43: 展望デッキの望遠鏡を覗く (クライアントが10秒に1回送る)
   golf:      { pts: 3,  cap: 10 },   // v5.44: 楽園島のパターゴルフのカップイン (クライアント v5.85 が申告)
@@ -612,7 +614,7 @@ async function apiBoardDelete(body, res) {
 }
 
 // v5.16: クライアント側だけの遊び (クレーン/メリーゴーラウンド/入浴) の加算受付
-const EARN_KINDS = ['crane', 'crane_big', 'carousel', 'bath', 'milk', 'shell', 'shell_rare', 'flower', 'hammock', 'swim', 'scope', 'golf', 'juice', 'slide', 'crab', 'orb', 'basket', 'goat', 'raid'];   // v5.40: shell/shell_rare を追加。v5.41: のんびりポイント3種を追加。v5.43: scope を追加。v5.44: golf を追加。v5.45: juice を追加。v5.46: slide を追加。v5.47: crab を追加。v5.48: orb を追加。v5.49: basket/goat を追加。v5.51: raid (レイドボス撃破) を追加
+const EARN_KINDS = ['crane', 'crane_big', 'carousel', 'bath', 'milk', 'shell', 'shell_rare', 'flower', 'hammock', 'swim', 'scope', 'bed', 'golf', 'juice', 'slide', 'crab', 'orb', 'basket', 'goat', 'raid'];   // v5.40: shell/shell_rare を追加。v5.41: のんびりポイント3種を追加。v5.43: scope を追加。v5.44: golf を追加。v5.45: juice を追加。v5.46: slide を追加。v5.47: crab を追加。v5.48: orb を追加。v5.49: basket/goat を追加。v5.51: raid (レイドボス撃破) を追加。v5.56: bed (街のベッドで寝る) を追加
 async function apiPointsEarn(body, res) {
   const a = authOf(body);
   if (!a) return sendJson(res, 401, { authFailed: true });
