@@ -203,7 +203,7 @@
 <div id="authScreen" class="screen">
   <div class="card">
     <h1>StarryApa</h1>
-    <div class="sub">みんなで歩ける小さなお店（v6.12）</div>
+    <div class="sub">みんなで歩ける小さなお店（v6.14）</div>
     <div class="tabs">
       <button id="tabLogin" class="active">ログイン</button>
       <button id="tabRegister">新規登録</button>
@@ -8056,10 +8056,11 @@ $('drinkBtn').onclick = async () => {
   try {
     const { status, data } = await apiAuth('/api/adv/drink', {});
     if (status === 429 && data && data.retryAfterSec) { drinkCdUntil = Date.now() + data.retryAfterSec * 1000; dollToast('💧 まだ飲めない（あと' + data.retryAfterSec + '秒）'); return; }
+    if (status === 400 && data && data.error) { dollToast('💧 ' + data.error); return; }   // v6.14: ハート満タン等の理由を表示
     if (data && data.progress) {
       syncAdv(data.progress);
-      drinkCdUntil = Date.now() + 180000;
-      dollToast('💧 湧き水を飲んだ！ 攻撃バフ ×' + advFish.buff);
+      drinkCdUntil = Date.now() + (data.cdSec ? data.cdSec * 1000 : 180000);   // v6.13: レイドの力の泉は5秒 (サーバー v5.57 の cdSec)
+      dollToast(data.healed ? '💧 力の泉を飲んだ！ ハート+1（' + data.hearts + '/' + data.maxHearts + '）' : '💧 湧き水を飲んだ！ 攻撃バフ ×' + advFish.buff);   // v6.14: レイドの泉はハート回復
     }
   } catch (e) { dollToast('失敗しました'); }
 };
