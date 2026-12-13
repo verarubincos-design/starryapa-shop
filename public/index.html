@@ -67,7 +67,7 @@
   #chatInput { flex: 1; padding: 10px 12px; border-radius: 10px; border: 1px solid rgba(255,217,160,0.4); background: rgba(30,18,20,0.85); color: #fff; font-size: 16px; }
   #chatSend { padding: 10px 16px; border-radius: 10px; border: none; background: #a83a4a; color: #fff; font-size: 14px; font-weight: bold; }
   #emoteBar { position: fixed; right: 12px; bottom: 66px; z-index: 16; display: flex; flex-direction: column; gap: 6px; }
-  #emoteBar button { background: rgba(30, 18, 20, 0.78); color: #f5ead9; border: 1px solid rgba(255, 217, 160, 0.4); border-radius: 9px; padding: 8px 10px; font-size: 13px; text-align: left; }
+  #emoteBar button { touch-action: none; background: rgba(30, 18, 20, 0.78); color: #f5ead9; border: 1px solid rgba(255, 217, 160, 0.4); border-radius: 9px; padding: 8px 10px; font-size: 13px; text-align: left; }
   #emoteBar button:active { background: #7a2d3a; }
   #stick { position: fixed; left: 18px; bottom: 120px; z-index: 16; width: 104px; height: 104px; border-radius: 50%; background: rgba(255,255,255,0.16); border: 2px solid rgba(255,217,160,0.85); display: none; }
   #stickKnob { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; border-radius: 50%; background: rgba(255,217,160,0.85); transform: translate(-50%, -50%); }
@@ -203,7 +203,7 @@
 <div id="authScreen" class="screen">
   <div class="card">
     <h1>StarryApa</h1>
-    <div class="sub">みんなで歩ける小さなお店（v6.15）</div>
+    <div class="sub">みんなで歩ける小さなお店（v6.17）</div>
     <div class="tabs">
       <button id="tabLogin" class="active">ログイン</button>
       <button id="tabRegister">新規登録</button>
@@ -430,7 +430,7 @@
   <button class="hud-btn" id="btnCloseBoard">とじる</button>
 </div>
 <div id="ptsToast" class="hidden"></div>
-<audio id="bgm" loop preload="auto" src="assets/starry_waltz.mp3"></audio>
+<audio id="bgm" loop preload="auto" src="assets/starry_waltz.mp3?v=617"></audio>
 <div id="stick"><div id="stickKnob"></div></div>
 <button id="dashBtn">💨<br>ダッシュ</button>
 
@@ -887,7 +887,8 @@ let nextMeteorAt = 0;  // 次の流れ星が出る時刻 (performance.now 基準
 let meteorTex = null;  // 流れ星の頭の光のテクスチャ (初回に生成)
 const COLOR_HEX = { red: 0xc23b47, blue: 0x4070cc, green: 0x4da653, yellow: 0xe6bf3f };
 const RECOLOR_MAT = { vera: 'violet', girl: 'violet', boy: 'shirt', pokute: '__none__', hani: '__none__', pochi: '__none__' };
-const DOLL_URL = { vera: 'assets/vera_doll.glb', girl: 'assets/girl_guest.glb', boy: 'assets/boy_doll.glb', pokute: 'assets/pokute_doll.glb', hani: 'assets/hani_doll.glb', pochi: 'assets/pochi_doll.glb' };   // v5.99: ポチ人形 (柴犬のせ兜のララフェル) を追加
+// v6.17: 人形GLBに ?v= を付けた (サーバー v5.60 の30日 immutable キャッシュ用)。人形を作り直したら、その人形の ?v= の数字を上げること (上げないと古い人形が30日残る)
+const DOLL_URL = { vera: 'assets/vera_doll.glb?v=617', girl: 'assets/girl_guest.glb?v=617', boy: 'assets/boy_doll.glb?v=617', pokute: 'assets/pokute_doll.glb?v=617', hani: 'assets/hani_doll.glb?v=617', pochi: 'assets/pochi_doll.glb?v=617' };   // v5.99: ポチ人形 (柴犬のせ兜のララフェル) を追加
 const DOLL_SCALE = { pokute: 0.88, hani: 0.92, pochi: 0.92 };   // v5.29: ポクテ人形はちょっと小柄。v5.39: ハニ人形も少し小さめ。v5.99: ポチ人形も少し小さめ
 
 function showError(msg) {
@@ -1024,22 +1025,43 @@ async function initRoom() {
 
   const manager = new THREE.LoadingManager();
   const loader = new GLTFLoader(manager);
-  const load = url => new Promise((res, rej) => loader.load(url, res, undefined, rej));
+  const load = (url, onProgress) => new Promise((res, rej) => loader.load(url, res, onProgress, rej));   // v6.17: 進捗コールバックを受け取れるように
   w2Loader = load;   // v5.42: 冒険ワールドの遅延読み込み用に取っておく
   const jobs = [
     ['room', 'assets/starryapa_room.glb?v=526'],
-    ['gate', 'assets/gate.glb'],   // v5.42: 町側の冒険ゲート (小さいので最初から読む)
+    ['gate', 'assets/gate.glb?v=617'],   // v5.42: 町側の冒険ゲート (小さいので最初から読む)。v6.17: ?v= 付き (作り直したら数字を上げる)
     ['vera', DOLL_URL.vera], ['girl', DOLL_URL.girl], ['boy', DOLL_URL.boy], ['pokute', DOLL_URL.pokute], ['hani', DOLL_URL.hani], ['pochi', DOLL_URL.pochi]
   ];
-  let done = 0;
-  for (const [key, url] of jobs) {
-    const gltf = await load(url);
+  // v6.17: スマホ回線対策 (Vera「これWiFiないとできないくらい重いのかな」)。従来は順番に1つずつ読み、進捗も個数だけだったので、18.5MBの街GLBの間ずっと0%に見えた。
+  // ダウンロードは全ジョブ並列に開始し、バイト進捗 (loaded/total) で%とMBを表示する。処理 (sceneへの追加等) は従来どおり jobs の順に直列で行うので共有状態の競合はない。
+  const prog = {};   // key -> {loaded, total}
+  let done = 0, lastPctAt = 0;
+  const showLoadPct = () => {
+    // 街GLB (room) の total が分かればバイト表示に切り替える (小さい人形の total が未着でも止まらない)
+    let loaded = 0, total = 0;
+    for (const [key] of jobs) { const pr = prog[key]; if (pr && pr.total) { loaded += Math.min(pr.loaded, pr.total); total += pr.total; } }
+    if (prog.room && prog.room.total && total > 0) {
+      $('loadPct').textContent = Math.round(loaded / total * 100) + '%（' + (loaded / 1048576).toFixed(1) + 'MB / ' + (total / 1048576).toFixed(1) + 'MB）';
+    } else {
+      $('loadPct').textContent = Math.round(done / jobs.length * 100) + '%';   // total が分からない時は従来の個数表示
+    }
+  };
+  const downloads = jobs.map(([key, url]) => load(url, e => {
+    if (e && e.lengthComputable && e.total > 0) prog[key] = { loaded: e.loaded, total: e.total };
+    const now = performance.now();
+    if (now - lastPctAt > 100) { lastPctAt = now; showLoadPct(); }
+  }).then(gltf => { if (prog[key]) prog[key].loaded = prog[key].total; showLoadPct(); return gltf; }));   // v6.17: 完了分を満タンに
+  const gltfs = await Promise.all(downloads);
+  for (let ji = 0; ji < jobs.length; ji++) {
+    const key = jobs[ji][0];
+    const gltf = gltfs[ji];
     if (key === 'gate') {   // v5.46: 牧場の東の原っぱ。柱が南北に並び、ポータルは西 (町側) を向く
       const g = gltf.scene;
       g.position.set(11, 0, 18.5);
       g.rotation.y = -Math.PI / 2;
       g.traverse(o => { if (o.isMesh) o.frustumCulled = true; });
       scene.add(g);
+      done++; showLoadPct();   // v6.17: gate も完了数に入れる (従来は continue で数え漏れていた)
       continue;
     }
     if (key === 'room') {
@@ -1112,7 +1134,8 @@ async function initRoom() {
       dollScenes[key] = gltf.scene;
     }
     done++;
-    $('loadPct').textContent = Math.round(done / jobs.length * 100) + '%';
+    if (prog[key]) prog[key].loaded = prog[key].total;   // v6.17: 処理完了分は100%として数える
+    showLoadPct();
   }
   addEventListener('resize', () => {
     camera.aspect = innerWidth / innerHeight;
@@ -2628,7 +2651,10 @@ async function loadWorld2() {
   if (world2Loaded || world2Loading || !w2Loader) return;
   world2Loading = true;
   try {
-    const gltf = await w2Loader('assets/world2.glb?v=566');   // v5.66: 湧き水の窪地を掘った新しい地形 (キャッシュ回避に版を上げる)
+    // v6.17: スマホ回線で失敗したら2秒待って1回だけ自動リトライ (ダウンロードだけ。処理の二重実行はしない)
+    let gltf;
+    try { gltf = await w2Loader('assets/world2.glb?v=566'); }   // v5.66: 湧き水の窪地を掘った新しい地形 (キャッシュ回避に版を上げる)
+    catch (e1) { await new Promise(r => setTimeout(r, 2000)); gltf = await w2Loader('assets/world2.glb?v=566'); }
     const s = gltf.scene;
     s.position.set(600, 0, 0);
     s.traverse(o => {
@@ -4329,7 +4355,7 @@ function stopRoomLoops() {
 const bgmEl = $('bgm');
 let musicOn = false;
 // v5.68: エリアごとに BGM を切り替える (街 = 通常版 / 冒険ワールド = 星空パッド版 / 楽園島 = ハープ版)
-const BGM_TRACKS = { town: 'assets/starry_waltz.mp3', w2: 'assets/starry_waltz_hoshizora_pad.mp3', w3: 'assets/starry_waltz_harp.mp3', w4: 'assets/starry_waltz_raid.mp3' };
+const BGM_TRACKS = { town: 'assets/starry_waltz.mp3?v=617', w2: 'assets/starry_waltz_hoshizora_pad.mp3?v=617', w3: 'assets/starry_waltz_harp.mp3?v=617', w4: 'assets/starry_waltz_raid.mp3?v=617' };   // v6.17: ?v= 付きで30日キャッシュ (曲を作り直したら数字を上げる)
 function bgmTrackFor(x, z) { if (z > 300) return BGM_TRACKS.w3; if (x > 300) return BGM_TRACKS.w2; if (x < -300) return BGM_TRACKS.w4; return BGM_TRACKS.town; }   // v6.04: レイドエリアは専用の戦闘アレンジ版 (v6.00〜v6.03 は冒険と同じ星空パッド版)
 let bgmCur = BGM_TRACKS.town;
 function syncBgmArea() {   // テレポートでエリアが変わった時だけ呼ばれる (毎フレームは呼ばない)。OFF の間は曲だけ合わせておき、ON にした時に今のエリアの曲が流れる
@@ -6212,7 +6238,7 @@ const GATE_PAR_TOWN = { x: -22.3, z: 37.8 };   // 町側ゲート (町の南端�
 const GATE_PAR_ISLE = { x: 0, z: 556 };        // 島側ゲート (北の浜 local (0,-44))
 const PAR_ARRIVE = { x: 0, z: 560 };           // 島の到着点 (local (0,-40)、ゲートのすぐ内側)
 const PAR_RETURN = { x: -22.3, z: 35.9 };      // 町へ戻った時の到着点 (ゲートの北側の前)
-let world3Loaded = false, world3Group = null;
+let world3Loaded = false, world3Group = null, world3Loading = false;   // v6.17: 二重読み込み防止
 const parGateMats = [];                        // 楽園ゲートのグロー (両側分。renderLoop で脈動)
 const w3Flames = [];                           // トーチの炎メッシュ (renderLoop でゆらめき)
 const crabs = [];                              // カニ (GLB の animal_crab_* をピボット化)
@@ -6435,8 +6461,13 @@ function buildParadiseGateTown() {
   scene.add(g);
 }
 async function loadWorld3() {
+  if (world3Loaded || world3Loading || !w2Loader) return;
+  world3Loading = true;
   try {
-    const gltf = await w2Loader('assets/world3.glb?v=568');
+    // v6.17: 失敗したら2秒待って1回だけ自動リトライ (ダウンロードだけ)
+    let gltf;
+    try { gltf = await w2Loader('assets/world3.glb?v=568'); }
+    catch (e1) { await new Promise(r => setTimeout(r, 2000)); gltf = await w2Loader('assets/world3.glb?v=568'); }
     world3Group = gltf.scene;
     world3Group.position.set(0, 0, 600);
     world3Group.traverse(o => { if (o.isMesh) o.frustumCulled = true; });
@@ -6452,6 +6483,7 @@ async function loadWorld3() {
     world3Loaded = true;
     if (!shellState) spawnShell(performance.now());
   } catch (e) { console.warn('world3 load failed', e); }
+  world3Loading = false;   // v6.17: 失敗しても次にゲートを押せば再試行できる
 }
 // v5.93: カニが反応しないバグの修正 (ベラの実地報告「カニは反応してくれないな」)。
 // カニのメッシュは頂点が島 local 位置で焼き込まれていて (GLB の node に translation は無い)、
@@ -7202,9 +7234,10 @@ function updateShells(now) {
 async function enterParadise() {   // ポイント不要・解放不要 (冒険ゲートと違い、me.adv のチェックは一切しない)
   if (!PARADISE_OPEN && !(me && me.isHost)) { dollToast('🏝 楽園はまだ開いてないみたい'); return; }   // v5.69: 開くまでは入場不可 (島の読み込みもしない)。v5.70: 店主だけは閉じている間も入れる (プレビュー用)
   if (!world3Loaded) {
+    if (world3Loading) { dollToast('読み込み中…'); return; }   // v6.17
     dollToast('楽園島を読み込み中…');
     await loadWorld3();
-    if (!world3Loaded) { dollToast('読み込みに失敗しました'); return; }
+    if (!world3Loaded) { dollToast('読み込みに失敗したよ。もう一度ゲートを押してね'); return; }   // v6.17
   }
   teleport(PAR_ARRIVE.x, PAR_ARRIVE.z, groundH(PAR_ARRIVE.x, PAR_ARRIVE.z));
 }
@@ -7923,9 +7956,10 @@ function closeGatePanel() { $('gatePanel').classList.add('hidden'); }
 async function enterAdventure(mode) {   // v5.62: mode=false クリア済で入る / 'resume' リプレイのつづき / 'fresh' リプレイを最初から (保存済みがあれば消してから)
   closeGatePanel();
   if (!world2Loaded) {
+    if (world2Loading) { dollToast('読み込み中…'); return; }   // v6.17: 読み込み中の連打は失敗扱いにしない
     dollToast('冒険ワールドを読み込み中…');
     await loadWorld2();
-    if (!world2Loaded) { dollToast('読み込みに失敗しました'); return; }
+    if (!world2Loaded) { dollToast('読み込みに失敗したよ。もう一度ゲートを押してね'); return; }   // v6.17
   }
   if (mode === 'fresh') {
     let reset = false, saveData = null;
@@ -8679,12 +8713,13 @@ function doEmote(name) {
   if (!thirdPerson && (name === 'jump' || name === 'bow' || name === 'joy')) myEmote = { name, t0: now };
   apiAuth('/api/emote', { emote: name, x: pos.x, z: pos.z, yaw }).catch(() => {});
 }
-$('emoteRaise').onclick = () => doEmote('raise');
-$('emoteJump').onclick = () => doJump();   // v6.06: ⤴は本物ジャンプになった (NPCの跳ねエモートは見た目だけのまま)
-$('emoteBow').onclick = () => doEmote('bow');
-$('emoteJoy').onclick = () => doEmote('joy');
-$('hugBtn').onclick = () => doEmote('hug'); // v5.28: 近くの人がいる時だけ出るボタン
-$('chuBtn').onclick = () => doEmote('chu');
+// v6.16: onclick だとスマホでスティック/ダッシュを押しながらだと click が来ず、走りながらジャンプできなかった (Vera報告 2026-12-13)。pointerdown に変えてマルチタッチでも即反応させる
+$('emoteRaise').addEventListener('pointerdown', e => { e.preventDefault(); doEmote('raise'); });
+$('emoteJump').addEventListener('pointerdown', e => { e.preventDefault(); doJump(); });   // v6.06: ⤴は本物ジャンプになった (NPCの跳ねエモートは見た目だけのまま)
+$('emoteBow').addEventListener('pointerdown', e => { e.preventDefault(); doEmote('bow'); });
+$('emoteJoy').addEventListener('pointerdown', e => { e.preventDefault(); doEmote('joy'); });
+$('hugBtn').addEventListener('pointerdown', e => { e.preventDefault(); doEmote('hug'); }); // v5.28: 近くの人がいる時だけ出るボタン
+$('chuBtn').addEventListener('pointerdown', e => { e.preventDefault(); doEmote('chu'); });
 
 // ページを閉じる時に退室
 addEventListener('pagehide', () => {
