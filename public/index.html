@@ -203,7 +203,7 @@
 <div id="authScreen" class="screen">
   <div class="card">
     <h1>StarryApa</h1>
-    <div class="sub">みんなで歩ける小さなお店（v6.14）</div>
+    <div class="sub">みんなで歩ける小さなお店（v6.15）</div>
     <div class="tabs">
       <button id="tabLogin" class="active">ログイン</button>
       <button id="tabRegister">新規登録</button>
@@ -4985,6 +4985,8 @@ let raidHandledBlown = 0, raidHandledWipe = 0;
 let raidBeamCharge = 0;        // ビームのチャージ開始時刻 (0 = チャージしていない)
 let raidBossGroup = null, raidBossMats = [], raidBossFlash = 0, raidBossArmL = null, raidBossArmR = null, raidBossCore = null;   // v6.03: raidBossCore の宣言漏れを修正 (未宣言代入で initRoom が例外→入室画面へ逆戻りしていた)
 let raidPrincess = null;
+let raidPrincessPos = { x: RAID_CAGE.x, z: RAID_CAGE.z };   // v6.15: 護送中の描画位置 (サーバー位置へなめらかに寄せる)
+let raidPrincessYaw = 0;   // v6.15: 護送中の向き (進む方向へなめらかに回す)
 let raidTeleRing = null;
 const raidGateMats = [];       // レイドゲートのグロー (両側分。renderLoop で脈動)
 const raidFxItems = [];        // 演出オブジェクト {obj, t0, dur, from, to, kind}
@@ -5141,7 +5143,10 @@ function updateRaidHud() {
   if (!inW4() || !raidState) { hud.classList.add('hidden'); return; }
   hud.classList.remove('hidden');
   $('raidBossHp').style.width = (raidState.hpFrac * 100).toFixed(1) + '%';
-  $('raidInfo').textContent = !raidState.alive ? 'ボス復活まで ' + raidFmtDur(raidState.respawnLeft)
+  // v6.15: 撃破後はお姫様が檻で待っている → 迎えに行って一緒に街へ歩く
+  $('raidInfo').textContent = raidState.princess === 'rescued' ? '👑 お姫様を迎えに行こう'
+    : raidState.princess === 'following' ? '👑 お姫様を街まで送ろう'
+    : !raidState.alive ? 'ボス復活まで ' + raidFmtDur(raidState.respawnLeft)
     : raidState.princess === 'town' ? 'お姫様は街にいるよ' : 'お姫様は最深部の檻の中';
   const h = raidSelf && raidSelf.hearts !== null ? raidSelf.hearts : null;
   $('raidHearts').textContent = h === null ? '' : '❤️'.repeat(Math.max(0, h)) + '🖤'.repeat(Math.max(0, (raidSelf.maxHearts || h) - h)) + '　🚀×' + (raidSelf.ammo ?? 0);
@@ -5190,6 +5195,7 @@ function blownBackToTown(msg) {
 }
 function updateRaidFromPoll(raid, self) {
   const prevAlive = raidState ? raidState.alive : null;
+  const prevPrincess = raidState ? raidState.princess : null;   // v6.15: 護送の状態遷移トースト用
   const prevHearts = raidSelf ? raidSelf.hearts : null;
   raidState = raid; raidSelf = self;
   if (raid.fx) for (const f of raid.fx) spawnRaidFx(f);
@@ -5202,9 +5208,12 @@ function updateRaidFromPoll(raid, self) {
     if (inW4()) blownBackToTown('💨 ボスに押し切られた！街まで吹き飛ばされた');
   }
   if (prevAlive === true && raid.alive === false && inW4()) {
-    dollToast('🎉 お姫様を救出した！');
+    dollToast('🎉 ボスを倒した！お姫様を檻まで迎えに行こう');   // v6.15: お姫様は檻で待っている
     apiAuth('/api/points/me', {}).then(({ data }) => { if (data) applyPoints(data.points, 0); }).catch(() => {});
   }
+  // v6.15: 護送の遷移トースト (ついて来始めた / 街まで送り届けた)
+  if (prevPrincess === 'rescued' && raid.princess === 'following' && inW4()) dollToast('👑 お姫様がついてくる！街まで送ろう');
+  if (prevPrincess === 'following' && raid.princess === 'town' && !inW4()) dollToast('👑 お姫様を街まで送り届けた！');
   if (self && prevHearts !== null && self.hearts !== null && self.hearts < prevHearts && inW4()) {
     raidHitAt = performance.now();   // v6.01: 被弾したら赤ビネットをもう一段強く光らせる
     dollToast('💥 ボスの攻撃をくらった！（残りハート' + self.hearts + '）');
@@ -5286,16 +5295,42 @@ function tickRaid(now, dt) {
       raidTeleRing.material.opacity = 0.28 + 0.22 * Math.sin(now * 0.025);
     }
   }
-  // お姫様: 檻の中 (囚われ) か、街の噴水の周りを散歩 (救出後)
+  // お姫様: 檻の中 (囚われ/救出待ち) / 護送中はサーバー位置について歩く / 街の噴水を散歩
   if (raidPrincess) {
     if (raidState && raidState.princess === 'town') {
       const ang = now * 0.00019;
       const px = -23.5 + Math.cos(ang) * 3.2, pz = 0.6 + Math.sin(ang) * 3.2;
       raidPrincess.position.set(px, groundH(px, pz) + Math.abs(Math.sin(now * 0.005)) * 0.03, pz);
       raidPrincess.rotation.y = -ang;   // 進む向き (接線方向) を向く
+      raidPrincessPos = { x: RAID_CAGE.x, z: RAID_CAGE.z };   // 次の護送に備えて檻へ戻しておく
+    } else if (raidState && (raidState.princess === 'following' || raidState.princess === 'rescued')) {
+      // v6.15: サーバーの princessX/Z (300msポール) へ描画位置を寄せて歩かせる
+      const tx = (typeof raidState.princessX === 'number') ? raidState.princessX : RAID_CAGE.x;
+      const tz = (typeof raidState.princessZ === 'number') ? raidState.princessZ : RAID_CAGE.z;
+      const dx = tx - raidPrincessPos.x, dz = tz - raidPrincessPos.z;
+      const dist = Math.hypot(dx, dz);
+      let moved = 0;
+      if (dist > 30) { raidPrincessPos = { x: tx, z: tz }; }   // 追いつきテレポート等はそのまま合わせる
+      else if (dist > 0.01) {
+        const step = Math.min(dist, Math.max(dist * dt * 6, dt * 2.6));   // 補間しつつ最低でも歩く速さで寄せる
+        raidPrincessPos.x += dx / dist * step;
+        raidPrincessPos.z += dz / dist * step;
+        moved = step / Math.max(dt, 0.001);   // 描画上の速さ (歩行の上下動の強さ用)
+        const targetYaw = Math.atan2(-dz, dx);   // モデルの正面は +x
+        let dy = targetYaw - raidPrincessYaw;
+        while (dy > Math.PI) dy -= Math.PI * 2;
+        while (dy < -Math.PI) dy += Math.PI * 2;
+        raidPrincessYaw += dy * Math.min(1, dt * 8);
+      }
+      const bob = moved > 0.3 ? Math.abs(Math.sin(now * 0.011)) * 0.05 : Math.abs(Math.sin(now * 0.005)) * 0.02;
+      raidPrincess.position.set(raidPrincessPos.x, bob, raidPrincessPos.z);
+      raidPrincess.rotation.y = raidPrincessYaw;
+      raidPrincess.rotation.z = moved > 0.3 ? Math.sin(now * 0.011) * 0.06 : 0;   // 歩く時の小さな揺れ
     } else {
       raidPrincess.position.set(RAID_CAGE.x, 0, RAID_CAGE.z);
       raidPrincess.rotation.y = Math.sin(now * 0.0011) * 0.25;
+      raidPrincess.rotation.z = 0;
+      raidPrincessPos = { x: RAID_CAGE.x, z: RAID_CAGE.z };
     }
   }
   // ビームのチャージ: 満タンで自動発射
