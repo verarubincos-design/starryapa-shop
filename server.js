@@ -379,7 +379,7 @@ let birdsBy = ['', '', ''];  // v5.13: 怪鳥3羽に乗っている人の loginI
 let birdsAt = [0, 0, 0];     // v5.13: 怪鳥に乗り始めた時刻
 
 const AVATAR_TYPES = ['vera', 'girl', 'boy'];
-const DOLL_TYPES = ['pokute', 'hani', 'pochi'];   // v5.29: ごほうびオリジナル人形 (解放した本人だけが使える)。v5.31: ハニ (黒トンベリ) を追加。v5.50: ポチ (柴犬のせ兜のララフェル) を追加
+const DOLL_TYPES = ['pokute', 'hani', 'pochi', 'aria'];   // v5.61: アリア (銀髪メスッテ) を追加   // v5.29: ごほうびオリジナル人形 (解放した本人だけが使える)。v5.31: ハニ (黒トンベリ) を追加。v5.50: ポチ (柴犬のせ兜のララフェル) を追加
 const AVATAR_COLORS = ['violet', 'red', 'blue', 'green', 'yellow'];
 
 function hashPw(pw, salt) {
